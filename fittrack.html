@@ -422,6 +422,17 @@
   @media (min-width: 700px) { #modalHost .md { border-radius: 28px; } }
   .md h2 { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 16px; }
   #toast { background: rgba(10,30,28,.96); border: 1px solid var(--neon); border-radius: 999px; }
+  /* v198: Apple Watch reminder banner + notification settings */
+  #whBanner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 8px); width: calc(100% - 20px); max-width: 560px; z-index: 9500; display: none; align-items: center; gap: 8px; background: rgba(10,30,28,.97); border: 1px solid var(--neon); border-radius: 18px; padding: 10px 8px 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+  #whBanner.on { display: flex; }
+  #whBanner .whm { flex: 1; min-width: 0; color: #f2f2f7; font-size: 13px; font-weight: 700; line-height: 1.3; }
+  #whBanner .whn { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(57,230,57,.6); background: transparent; color: var(--neon); font-size: 12px; font-weight: 800; cursor: pointer; }
+  #whBanner .xbtn { color: #f2f2f7; flex: none; }
+  .rnrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .rnst { font-weight: 800; font-size: 13px; color: #f2f2f7; }
+  .rnst.on { color: var(--neon); }
+  .rnhelp { color: #c7c7cc; font-size: 12px; line-height: 1.45; margin-top: 8px; }
+  .rnhelp ol { margin: 4px 0 0 18px; padding: 0; }
   .msg.u { background: rgba(57,230,57,.14); border-color: rgba(57,230,57,.35); border-radius: 18px; }
   .msg.a { border-radius: 18px; }
   .foot { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; font-weight: 700; padding: 0 12px; }
@@ -508,6 +519,7 @@
   <div id="modalHost"></div>
   <div id="zoomHost" role="dialog" aria-modal="true" aria-label="Exercise image" data-act="zoom-bg"></div>
   <div id="toast" role="status"></div>
+  <div id="whBanner" role="status" aria-live="polite"></div>
 
 <script>
   // ---------- Passcode lock (same scheme as the other pages) ----------
@@ -543,7 +555,7 @@
   function geminiKey() { try { return (localStorage.getItem("ft_gemini_key") || "").trim() || DEFAULT_GEMINI_KEY; } catch (e) { return DEFAULT_GEMINI_KEY; } }
 
   // ---------- Auto-update (manual banner only; never auto-reload) ----------
-  const APP_VERSION = 197;
+  const APP_VERSION = 198;
   function setFooterVersion() { const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   async function checkForUpdate() {
     setFooterVersion();
@@ -1222,12 +1234,81 @@
     } catch (e) {}
   }
   ["touchend", "pointerup", "click", "keydown"].forEach((t) => document.addEventListener(t, () => { if (!audioCtx || audioCtx.state !== "running") unlockAudio(); }, { passive: true }));
-  function restDone() {
+  function restDone(lateMs) {
     const n = state.notifications; if (!n.restAlerts) return;
     const f = $("#restFlash"); if (f) { f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
     if (n.restSound !== false) beep();
-    toast("Rest over. Next set."); osNotify("Rest over. Next set.");
+    toast("Rest over. Next set.");
+    if (lateMs > 5000 && document.visibilityState === "visible") return; // user is back in the app long after the rest ended: no stale system alert
+    restNotify().then((ok) => { if (!ok) osNotify("Rest over. Next set."); });
+  }
+  // ---------- v198: system notification for rest end (Apple Watch mirrors iPhone notifications) + Watch workout reminder ----------
+  const RN_KEY = "ft_rest_notif", WH_KEY = "ft_watch_hint_off";
+  let swReg = null, restWake = null, whTimer = null;
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }
+  function rnSupported() { return "Notification" in window && "serviceWorker" in navigator; }
+  function rnState() { // unsupported | blocked | off | on
+    if (!rnSupported()) return "unsupported";
+    if (Notification.permission === "denied") return "blocked";
+    return Notification.permission === "granted" && lsGet(RN_KEY) === "1" ? "on" : "off";
+  }
+  function registerSW() { try { if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then((r) => { swReg = r; }, () => {}); } catch (e) { /* no service worker */ } }
+  async function rnShow(title, body) { // true when a notification was handed to the OS
+    try {
+      let reg = null;
+      try { reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 2000))]); } catch (e) { reg = swReg; }
+      const o = { body: body, tag: "ft-rest", renotify: true, vibrate: [200, 100, 200], data: { url: "fittrack.html" } };
+      if (reg && reg.showNotification) { await reg.showNotification(title, o); return true; }
+      new Notification(title, { body: body, tag: "ft-rest" }); return true;
+    } catch (e) { return false; }
+  }
+  function nextSetLabel() {
+    const s = activeSession(); if (!s) return null;
+    for (let i = 0; i < s.exercises.length; i++) { const e = s.exercises[i]; if (e.skipped) continue; const x = e.sets.find((q) => !q.done); if (x) return e.name + " set " + x.n; }
+    return null;
+  }
+  function restNotify() {
+    if (rnState() !== "on") return Promise.resolve(false);
+    const nx = nextSetLabel();
+    return rnShow(nx ? "Rest done \u2014 next: " + nx : "Rest done \u2014 all sets logged", "Tap to return to FitTrack");
+  }
+  function scheduleRestWake() { // fires when the rest ends even if the 1s tick is throttled; visibilitychange covers the rest
+    clearTimeout(restWake); if (!rest) return;
+    restWake = setTimeout(() => { updateRestBar(); if (rest) scheduleRestWake(); }, Math.max(50, rest.end - Date.now() + 30));
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") updateRestBar(); });
+  function whShow(msg) {
+    if (lsGet(WH_KEY) === "1") return;
+    const b = $("#whBanner"); if (!b) return;
+    b.innerHTML = '<div class="whm">' + esc(msg) + '</div><button class="whn" data-act="wh-never">Don\'t remind me</button><button class="xbtn" data-act="wh-close" aria-label="Dismiss">&times;</button>';
+    b.classList.add("on"); clearTimeout(whTimer); whTimer = setTimeout(whHide, 15000);
+  }
+  function whHide() { const b = $("#whBanner"); if (b) b.classList.remove("on"); clearTimeout(whTimer); }
+  function rnInner() {
+    const st = rnState(), wOn = lsGet(WH_KEY) !== "1";
+    const lbl = { unsupported: "Unavailable", blocked: "Blocked", off: "Off", on: "On" }[st];
+    let h = '<h2 class="sec">Apple Watch</h2><div class="rnrow"><span class="rnst">Rest notifications (Apple Watch): <span class="' + (st === "on" ? "rnst on" : "") + '">' + lbl + "</span></span></div>";
+    if (st === "unsupported") h += '<div class="rnhelp">Add FitTrack to your Home Screen: Safari &rarr; Share &rarr; Add to Home Screen, then enable.</div>';
+    else if (st === "blocked") h += '<div class="rnhelp">Notifications are blocked. On iPhone open Settings &rarr; Notifications &rarr; FitTrack AI (the Home Screen app), tap Allow Notifications, then reopen FitTrack and enable this.</div>';
+    else h += '<div class="rnrow"><button class="btn sec sm" data-act="rn-toggle" role="switch" aria-checked="' + (st === "on") + '">' + (st === "on" ? "Turn off" : "Enable rest notifications") + "</button>" + (st === "on" ? '<button class="btn sec sm" data-act="rn-test">Send test</button>' : "") + "</div>";
+    h += '<div class="rnrow"><span class="rnst">Watch workout reminders: <span class="' + (wOn ? "rnst on" : "") + '">' + (wOn ? "On" : "Off") + '</span></span><button class="btn sec sm" data-act="wh-toggle" role="switch" aria-checked="' + wOn + '">' + (wOn ? "Turn off" : "Turn on") + "</button></div>" +
+      '<div class="rnhelp"><b>Routine</b><ol><li>Start a Workout on your Apple Watch (Workout &rarr; Traditional Strength Training).</li><li>Log sets in FitTrack on your iPhone.</li><li>When rest ends, an alert appears on the Watch as a mirrored iPhone notification.</li><li>End the Watch workout and finish the session in FitTrack.</li></ol></div>' +
+      '<div class="rnhelp">Limits: the Watch mirrors iPhone notifications only while the iPhone is locked or not in use. iOS may pause the page in the background, so the alert can come late. There is no push server, so a notification cannot be guaranteed once FitTrack is fully closed. Keep FitTrack open (screen locked is fine) for the best result.</div>';
+    return h;
+  }
+  function rnRender() { const b = $("#rnBox"); if (b) b.innerHTML = rnInner(); }
+  function rnToggle() {
+    const st = rnState();
+    if (st === "on") { lsSet(RN_KEY, "0"); rnRender(); toast("Rest notifications off."); return; }
+    if (st !== "off") return;
+    try {
+      (Notification.permission === "granted" ? Promise.resolve("granted") : Promise.resolve(Notification.requestPermission())).then((r) => {
+        if (r === "granted") { lsSet(RN_KEY, "1"); registerSW(); toast("Rest notifications on."); } else if (r === "denied") toast("Notifications blocked."); else toast("Permission not granted.");
+        rnRender();
+      }, () => { toast("Could not request permission."); rnRender(); });
+    } catch (e) { toast("Could not request permission."); }
   }
   function download(name, text, mime) {
     const blob = new Blob([text], { type: mime || "text/plain" });
@@ -1634,6 +1715,7 @@
       else if (sb) { const le = s.exercises[s.exercises.length - 1]; le.replacedFrom = { id: x0.exId, name: getEx(x0.exId).name }; s.replaced.push({ from: getEx(x0.exId).name, to: ex.name }); }
     });
     state.sessions.push(s); nav.workoutOpen = true; nav.planDay = day.id; state.ui.tab = "plan"; save(); renderAll(); window.scrollTo(0, 0);
+    whShow("Start your Apple Watch workout: Workout \u2192 Traditional Strength Training");
   }
   // ---------- Equipment availability check (session-only substitutions; program never modified) ----------
   const EQ_KEY = "ft_equip_off", EQ_LABEL = { barbell: "Barbell", dumbbell: "Dumbbell", cable: "Cable", machine: "Machine", bodyweight: "Bodyweight", bands: "Bands", kettlebell: "Kettlebell", bench: "Bench" };
@@ -1789,12 +1871,12 @@
       save(); renderAll(true);
     }
   }
-  function startRest(sec) { unlockAudio(); rest = { end: Date.now() + sec * 1000, total: sec }; updateRestBar(); }
+  function startRest(sec) { unlockAudio(); rest = { end: Date.now() + sec * 1000, total: sec }; updateRestBar(); scheduleRestWake(); }
   function updateRestBar() {
     const b = $("#restBar"); if (!b) return;
     if (!rest) { b.classList.remove("on"); return; }
     const rem = Math.ceil((rest.end - Date.now()) / 1000);
-    if (rem <= 0) { rest = null; b.classList.remove("on"); restDone(); return; }
+    if (rem <= 0) { const late = Date.now() - rest.end; rest = null; clearTimeout(restWake); b.classList.remove("on"); restDone(late); return; }
     b.classList.add("on"); $("#restTime").textContent = Math.floor(rem / 60) + ":" + pad2(rem % 60);
   }
   function tick() {
@@ -1821,6 +1903,7 @@
     }
     closeModal(); state.ui.tab = "workouts"; nav.train = "history"; save(); renderAll(); window.scrollTo(0, 0);
     toast(s.status === "completed" ? "Workout saved." : "Saved as incomplete.");
+    whShow("Remember to End your Apple Watch workout");
   }
   function sessionDetail(id) {
     const s = state.sessions.find((x) => x.id === id); if (!s) return;
@@ -2018,6 +2101,7 @@
     openModal("<h2>Settings</h2><div id=\"setForm\"><h2 class=\"sec\">Profile</h2>" + fieldsBasics(p) + "<h2 class=\"sec\">Goals</h2>" + fieldsGoal(p) + "<h2 class=\"sec\">Schedule &amp; equipment</h2>" + fieldsSchedule(p) + "<h2 class=\"sec\">Limitations</h2>" + fieldsLimits(p) +
       '<h2 class="sec">Daily nutrition targets</h2><div class="chips">' + chk("t_auto", tg.auto, "Auto-calculate from profile") + '</div><div class="f2"><div><label class="lbl">Calories (kcal)</label>' + inputHtml("t_kcal", tg.kcal) + '</div><div><label class="lbl">Protein (g)</label>' + inputHtml("t_protein", tg.protein) + '</div><div><label class="lbl">Carbs (g)</label>' + inputHtml("t_carbs", tg.carbs) + '</div><div><label class="lbl">Fat (g)</label>' + inputHtml("t_fat", tg.fat) + "</div></div>" +
       '<h2 class="sec">Notifications</h2><div class="chips">' + chk("n_enabled", n.enabled, "Enabled") + chk("n_wr", n.workoutReminder.on, "Workout reminder") + chk("n_nr", n.nutritionReminder.on, "Nutrition reminder") + chk("n_miss", n.missedWorkout, "Missed workout") + chk("n_ws", n.weeklySummary.on, "Weekly summary") + chk("n_rest", n.restAlerts, "Rest timer alerts") + chk("n_sound", n.restSound !== false, "Rest timer sound") + chk("n_mile", n.milestones, "Milestones") + '</div><div class="f2"><div><label class="lbl">Workout reminder time</label>' + inputHtml("n_wr_time", n.workoutReminder.time, "time") + '</div><div><label class="lbl">Nutrition reminder time</label>' + inputHtml("n_nr_time", n.nutritionReminder.time, "time") + '</div><div><label class="lbl">Weekly summary day</label>' + selectHtml("n_ws_day", DOW.map((d, i) => [i, d]), n.weeklySummary.day) + '</div></div><div class="sub mt">Reminders appear in the app while it is open (and as browser notifications if allowed). No server push.</div><div class="sub mt">Rest timer sound: on iPhone the page must stay open (and the screen on) for the sound to play. Tap anywhere once after opening the app to enable audio.</div><button class="btn sec sm mt" data-act="set-notif-perm">Allow browser notifications</button>' +
+      '<div id="rnBox">' + rnInner() + '</div>' +
       '<h2 class="sec">AI coach</h2><label class="lbl">Gemini API key (optional, overrides the built-in key; stored on this device only)</label><input type="password" name="gkey" autocomplete="off" placeholder="' + (localStorage.getItem("ft_gemini_key") ? "custom key saved" : "using built-in key") + '" /><div class="chips mt">' + chk("ai_hist", state.privacy.aiSendsHistory, "Let the AI read my workout, food and body history") + '</div><div class="row mt"><button class="btn sec sm" data-act="set-test-key">Test key</button><span class="sub" id="keyRes"></span></div>' +
       '<div class="sub mt">Units: weight in kg, energy in kcal.</div></div><div class="row mt2"><button class="btn sec" data-act="modal-close">Cancel</button><div class="spacer"></div><button class="btn" data-act="set-save">Save settings</button></div>' +
       '<h2 class="sec">Data</h2><div class="row wrap"><button class="btn sec sm" data-act="set-export-json">Export all (JSON)</button><button class="btn sec sm" data-act="set-csv" data-k="workouts">Workouts CSV</button><button class="btn sec sm" data-act="set-csv" data-k="nutrition">Nutrition CSV</button><button class="btn sec sm" data-act="set-csv" data-k="body">Body CSV</button></div>' +
@@ -2253,8 +2337,13 @@
       case "wk-skip": { const e = wkEntry(el); e.skipped = !e.skipped; save(); renderAll(true); break; }
       case "wk-accept": { const e = wkEntry(el); e.suggestion.status = "accepted"; e.sets.forEach((x) => { if (!x.done) { x.kg = e.suggestion.kg; x.pk = false; } }); save(); renderAll(true); break; }
       case "wk-decline": { const e = wkEntry(el); e.suggestion.status = "declined"; save(); renderAll(true); break; }
-      case "rest-add": unlockAudio(); if (rest) { rest.end += 15000; updateRestBar(); } break;
-      case "rest-sub": unlockAudio(); if (rest) { rest.end -= 15000; updateRestBar(); } break;
+      case "rest-add": unlockAudio(); if (rest) { rest.end += 15000; updateRestBar(); scheduleRestWake(); } break;
+      case "rest-sub": unlockAudio(); if (rest) { rest.end -= 15000; updateRestBar(); scheduleRestWake(); } break;
+      case "rn-toggle": rnToggle(); break;
+      case "rn-test": rnShow("Rest done \u2014 next: Test exercise set 1", "Test notification from FitTrack").then((ok) => toast(ok ? "Test sent. Lock your iPhone to see it on the Watch." : "Could not show a notification.")); break;
+      case "wh-toggle": lsSet(WH_KEY, lsGet(WH_KEY) === "1" ? "0" : "1"); rnRender(); break;
+      case "wh-never": lsSet(WH_KEY, "1"); whHide(); rnRender(); toast("Watch reminders off. Re-enable in Settings."); break;
+      case "wh-close": whHide(); break;
       case "rest-skip": rest = null; updateRestBar(); break;
       case "session-view": sessionDetail(d.id); break;
       case "session-del": if (confirm("Delete this workout record permanently?")) { state.sessions = state.sessions.filter((s) => s.id !== d.id); save(); closeModal(); renderAll(true); } break;
@@ -2380,7 +2469,7 @@
   function boot() {
     loadState();
     if (activeSession()) { nav.workoutOpen = true; state.ui.tab = "plan"; }
-    renderAll(); fbInit(); checkForUpdate(); setInterval(checkForUpdate, 60000);
+    registerSW(); renderAll(); fbInit(); checkForUpdate(); setInterval(checkForUpdate, 60000);
     setInterval(tick, 1000); startReminderLoop(); startExFrames();
   }
   document.getElementById("lockBtn").onclick = unlock;
