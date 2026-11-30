@@ -76,6 +76,10 @@
   .alert.warn { background: #2b2745; color: #d6d4ff; border: 1px solid #5a55a8; }
   .alert.info { background: #1f2b3a; color: #bfe0ff; border: 1px solid #3a5878; }
   .alert span { flex: 1; }
+  .alertbox { background: #1b1d26; border: 1px solid #2e313d; border-radius: 12px; padding: 8px; margin-bottom: 10px; }
+  .alertbox .ahead { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 8px; color: #e8e9f0; font-size: 14px; }
+  .alertbox .ahead button { background: none; border: none; color: #b9b7ff; font-weight: 800; font-size: 13px; padding: 4px 6px; }
+  .alertbox .alert:last-child { margin-bottom: 0; }
   .alert button { background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: 12px; }
 
   .ctile { background: #1b1d26; border: 1px solid #2e313d; border-left: 6px solid #8f8cf5; border-radius: 12px; padding: 11px 12px; margin-bottom: 10px; cursor: pointer; }
@@ -534,11 +538,23 @@ var CE = (function () {
     persist(); flush();
     return true;
   }
+  // v200: RCBC 8009 APR is 36%. The v190 migration skips its card edits when the opening balance/payment already exists, so a card saved with blank APR stayed at 0. Only fills APR when missing/0; never overwrites a non-zero value.
+  const MIG_RCBC_APR = "mig_rcbc8009_apr36_v200";
+  function migrateRcbcApr() {
+    if (!S.mig || typeof S.mig !== "object") S.mig = {};
+    if (S.mig[MIG_RCBC_APR]) return false;
+    const c = rcbcCard();
+    if (!c) return false;
+    let changed = false;
+    if (!(num(c.apr) > 0)) { c.apr = 36; stamp(c); changed = true; }
+    S.mig[MIG_RCBC_APR] = Date.now(); persist(); flush();
+    return changed;
+  }
   function runRcbcFixes() {
-    const m = migrateRcbc(), r = repairRcbcDup(), a = migrateAnytime();
+    const m = migrateRcbc(), r = repairRcbcDup(), a = migrateAnytime(), p = migrateRcbcApr();
     if (m) toast("RCBC \u2022\u2022\u20228009 updated from your Nov 4 statement");
     else if (a) toast("Anytime Fitness scheduled for 12 months (Dec 5 2026 to Nov 5 2027)");
-    return m || r || a;
+    return m || r || a || p;
   }
   // ---------- recurring ----------
   function isSched(x) { return x.status === "scheduled" && x.date > todayIso() && !x.skipped; }
@@ -671,18 +687,21 @@ var CE = (function () {
       if (c.archived) return;
       CE.statements(St, c, today).forEach(function (s) {
         if (s.skip || s.remaining <= 0 || s.est) return;
-        if (today > s.due) out.push({ key: "od:" + c.id + ":" + s.key, level: "bad", text: cardLabel(c) + " statement is overdue (due " + shortDate(s.due) + "): " + fmt(s.remaining) });
-        else { const d = dayDiff(today, s.due); if (d <= remind) out.push({ key: "du:" + c.id + ":" + s.key, level: "warn", text: cardLabel(c) + " due " + (d === 0 ? "today" : "in " + d + " day" + (d === 1 ? "" : "s")) + ": " + fmt(s.remaining) }); }
+        if (today > s.due) out.push({ pri: 0, ord: s.due, key: "od:" + c.id + ":" + s.key, level: "bad", text: cardLabel(c) + " statement is overdue (due " + shortDate(s.due) + "): " + fmt(s.remaining) });
+        else { const d = dayDiff(today, s.due); if (d <= remind) out.push({ pri: 1, ord: s.due, key: "du:" + c.id + ":" + s.key, level: "warn", text: cardLabel(c) + " due " + (d === 0 ? "today" : "in " + d + " day" + (d === 1 ? "" : "s")) + ": " + fmt(s.remaining) }); }
       });
       const bal = CE.balance(St, c, today), u = CE.util(bal, c.limit);
-      if (u > warn) out.push({ key: "ut:" + c.id, level: "warn", text: cardLabel(c) + " utilization is " + u + "% (limit " + warn + "%)" });
+      if (u > warn) out.push({ pri: 3, ord: "", key: "ut:" + c.id, level: "warn", text: cardLabel(c) + " utilization is " + u + "% (limit " + warn + "%)" });
     });
     budgetRows().forEach(function (b) {
       const mkey = CE.keyOf(today);
-      if (b.ratio >= 1) out.push({ key: "bd:" + (b.catId || "all") + ":100:" + mkey, level: "bad", text: b.name + " budget reached: " + fmt(b.spent) + " of " + fmt(b.limit) });
-      else if (b.ratio >= 0.8) out.push({ key: "bd:" + (b.catId || "all") + ":80:" + mkey, level: "warn", text: b.name + " budget at " + Math.round(b.ratio * 100) + "%: " + fmt(b.spent) + " of " + fmt(b.limit) });
+      if (b.ratio >= 1) out.push({ pri: 2, ord: "", key: "bd:" + (b.catId || "all") + ":100:" + mkey, level: "bad", text: b.name + " budget reached: " + fmt(b.spent) + " of " + fmt(b.limit) });
+      else if (b.ratio >= 0.8) out.push({ pri: 4, ord: "", key: "bd:" + (b.catId || "all") + ":80:" + mkey, level: "warn", text: b.name + " budget at " + Math.round(b.ratio * 100) + "%: " + fmt(b.spent) + " of " + fmt(b.limit) });
     });
     return out;
+  }
+  function sortedAlerts(St, today) {
+    return computeAlerts(St, today).map(function (a, i) { a.i = i; return a; }).sort(function (a, b) { return (a.pri - b.pri) || (a.ord < b.ord ? -1 : a.ord > b.ord ? 1 : 0) || (a.i - b.i); });
   }
   function fireNotifications() {
     try {
@@ -727,7 +746,13 @@ var CE = (function () {
     const t = todayIso(), snap = CE.snapshot(S, t), cards = activeCards(), warn = S.settings.utilWarn;
     let h = "";
     if (backupDue()) h += "<div class='alert info'><span>Back up your Card Tracker data</span><button data-act='backupnow'>Backup now</button><button data-act='snooze'>Later (7 days)</button></div>";
-    computeAlerts(S, t).forEach(function (a) { h += "<div class='alert " + a.level + "'><span>" + (a.level === "bad" ? "\u26D4 " : "\u26A0 ") + escH(a.text) + "</span></div>"; });
+    const al = sortedAlerts(S, t);
+    if (al.length) {
+      const many = al.length > 2, shown = many && !ui.alertsAll ? al.slice(0, 2) : al;
+      h += "<div class='alertbox'><div class='ahead'><b>\u26A0 " + al.length + " alert" + (al.length === 1 ? "" : "s") + "</b>" + (many ? "<button data-act='alertsall'>" + (ui.alertsAll ? "Show less \u25B4" : "See all \u25B8") + "</button>" : "") + "</div>";
+      shown.forEach(function (a) { h += "<div class='alert " + a.level + "'><span>" + (a.level === "bad" ? "\u26D4 " : "\u2022 ") + escH(a.text) + "</span></div>"; });
+      h += "</div>";
+    }
     h += "<div class='grid'><div class='stat wide'><div class='k'>Total owed</div><div class='v'>" + fmt(snap.owed) + "</div></div>" +
       "<div class='stat'><div class='k'>Spent this month</div><div class='v'>" + fmt(snap.spentMonth) + "</div></div>" +
       "<div class='stat'><div class='k'>Next due</div><div class='v' style='font-size:18px'>" + (snap.next ? shortDate(snap.next.date) : "None") + "</div>" +
@@ -1364,6 +1389,7 @@ var CE = (function () {
       }
       case "backupnow": backupNow(); break;
       case "rmtest": removeTestData(); break;
+      case "alertsall": ui.alertsAll = !ui.alertsAll; render(); break;
       case "snooze": S.settings.backupSnoozeUntil = Date.now() + 7 * 86400000; persist(); render(); break;
       case "restore": pickFile(".json,application/json", restoreFile); break;
       case "exportcsv": exportCsv(filtered()); break;
@@ -1436,7 +1462,7 @@ var CE = (function () {
     window.addEventListener("focus", refreshAll);
   }
 
-  const APP_VERSION = 196;
+  const APP_VERSION = 200;
   function setFooterVersion() { const fv = $("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   // Manual update only: shows a banner, never auto-reloads.
   async function checkForUpdate() {

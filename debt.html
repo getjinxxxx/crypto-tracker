@@ -193,6 +193,21 @@
   .topbar .home-link:hover { color: var(--text); border-color: var(--gold); }
   .topbar .page-title { font-size: 18px; font-weight: 700; letter-spacing: .2px; margin-left: 2px; }
 
+  .topbar .tb-btn { background: #2a2c3a; color: #e8e9f0; border: 1px solid #3d4152; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; line-height: 1.2; }
+  .topbar .tb-add { margin-left: auto; background: #8f8cf5; color: #0f0f1a; border-color: #8f8cf5; }
+  .topbar .tb-menuwrap { position: relative; }
+  .topbar .tb-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 170px; background: #1b1d26; border: 1px solid #3d4152; border-radius: 12px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .topbar .tb-menu[hidden] { display: none; }
+  .topbar .tb-menu a { display: block; color: #e8e9f0; text-decoration: none; font-size: 14px; padding: 10px 12px; border-radius: 8px; }
+  .topbar .tb-menu a:hover { background: #2a2c3a; }
+  /* One-line summary; the full summary opens with the arrow */
+  .summary .sumline { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #c9ccd8; }
+  .summary .sumline span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .summary .sumline b { color: #e8e9f0; font-size: 14px; }
+  .summary .sumline .th-min { flex: 0 0 auto; }
+  .summary:not(.sx) > :not(.sumline) { display: none !important; }
+  .summary.sx > .sumline { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #2e313d; }
+
   /* Month selector */
   .month-bar { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 16px;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
@@ -718,8 +733,14 @@
     <div class="topbar">
       <a class="home-link" href="home.html">&larr; Home</a>
       <div class="page-title">Debt Tracker</div>
-      <a class="home-link" href="soa.html" style="margin-left:auto" title="Statement of Account per payday">&#128196; SOA</a>
-      <a class="home-link" href="windfall.html" title="Windfall Planner: plan a bonus or 13th month pay">&#127873; Windfall</a>
+      <button type="button" class="tb-btn tb-add" id="tbAdd" title="Add a debt">+ Add</button>
+      <div class="tb-menuwrap">
+        <button type="button" class="tb-btn" id="tbMore" aria-haspopup="true" aria-expanded="false" aria-label="More" title="More">&#8943;</button>
+        <div class="tb-menu" id="tbMenu" role="menu" hidden>
+          <a role="menuitem" href="soa.html" title="Statement of Account per payday">&#128196; SOA</a>
+          <a role="menuitem" href="windfall.html" title="Windfall Planner: plan a bonus or 13th month pay">&#127873; Windfall</a>
+        </div>
+      </div>
     </div>
 
     <!-- DUE THIS CUTOFF (rendered by renderCutoffCard) -->
@@ -747,6 +768,11 @@
 
     <!-- SUMMARY -->
     <div class="summary" id="sumCard">
+      <div class="sumline" id="sumLine">
+        <span>Total <b id="slTotal">PHP 0.00</b></span>
+        <span>This cutoff <b id="slCut">PHP 0.00</b></span>
+        <button type="button" class="th-min" id="sumMore" aria-expanded="false" aria-label="Show details" title="Show details">&#9662;</button>
+      </div>
       <div class="sum-head"><span>Summary</span><button type="button" class="th-min" id="sumMin" title="Minimize" aria-label="Minimize summary">&minus;</button></div>
       <div class="th-note" id="sumRange" style="margin:0 0 2px"></div>
       <div class="srow"><div class="lbl" id="sumLblDue">Due this month</div><div class="val owed big" id="sumMonthDue">PHP 0.00</div></div>
@@ -1659,6 +1685,9 @@ var CE = (function () {
     document.getElementById("sumMonthPaid").textContent = peso(paid);
     document.getElementById("sumMonthRemaining").textContent = peso(rem);
     document.getElementById("sumTotalRemaining").textContent = peso(totalRemaining);
+    const slT = document.getElementById("slTotal"), slC = document.getElementById("slCut");
+    if (slT) slT.textContent = peso(totalRemaining);
+    if (slC) { let cv = 0; try { cv = sumDue(cutData.list); } catch (e) {} slC.textContent = peso(cv); }
     renderTakeHome(due);
   }
 
@@ -3840,6 +3869,16 @@ var CE = (function () {
     document.getElementById("addBtn").addEventListener("click", addDebt);
     // Floating add button + modal controls
     document.getElementById("fabAdd").addEventListener("click", openAddModal);
+    (function () {
+      const ta = document.getElementById("tbAdd"), mb = document.getElementById("tbMore"), mn = document.getElementById("tbMenu");
+      const sm = document.getElementById("sumMore"), sc = document.getElementById("sumCard");
+      const closeMenu = function () { mn.hidden = true; mb.setAttribute("aria-expanded", "false"); };
+      ta.addEventListener("click", openAddModal);
+      mb.addEventListener("click", function (e) { e.stopPropagation(); mn.hidden = !mn.hidden; mb.setAttribute("aria-expanded", String(!mn.hidden)); });
+      document.addEventListener("click", function (e) { if (!mn.hidden && !mn.contains(e.target)) closeMenu(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(); });
+      sm.addEventListener("click", function () { const on = sc.classList.toggle("sx"); sm.setAttribute("aria-expanded", String(on)); sm.innerHTML = on ? "&#9652;" : "&#9662;"; });
+    })();
     document.getElementById("addClose").addEventListener("click", closeAddModal);
     document.getElementById("addCancel").addEventListener("click", closeAddModal);
     document.getElementById("addOverlay").addEventListener("click", (e) => {
@@ -4434,7 +4473,7 @@ var CE = (function () {
   })();
 
   // ---------- Auto-update ----------
-  const APP_VERSION = 196;
+  const APP_VERSION = 200;
   function setFooterVersion() { const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   // MANUAL update only — never auto-reloads (auto-reload caused an endless refresh loop).
   async function checkForUpdate() {

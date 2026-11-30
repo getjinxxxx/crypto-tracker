@@ -341,6 +341,8 @@
   .exbtns .btn { white-space: nowrap; padding: 6px 10px; }
   #restBar .btn { padding: 6px 10px; min-width: 52px; }
   #restBar { gap: 6px; }
+  #restBar > div:first-child { min-width: 0; flex: 0 1 auto; }
+  #restLbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #restFlash { position: fixed; inset: 0; z-index: 9000; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 100%, rgba(57,230,57,.55), rgba(57,230,57,.12) 70%); box-shadow: inset 0 0 0 5px #39e639; }
   #restFlash.go { animation: rflash .9s ease-out; }
   @keyframes rflash { 0% { opacity: 1; } 100% { opacity: 0; } }
@@ -505,7 +507,7 @@
   </div>
 
   <div id="restBar" role="timer" aria-live="off">
-    <div><div class="sub">Rest</div><div class="rt" id="restTime">0:00</div></div>
+    <div><div class="sub" id="restLbl">Rest</div><div class="rt" id="restTime">0:00</div></div>
     <div class="spacer"></div>
     <button class="btn sec sm" data-act="rest-sub" aria-label="Subtract 15 seconds">&minus;15s</button>
     <button class="btn sec sm" data-act="rest-add" aria-label="Add 15 seconds">+15s</button>
@@ -552,13 +554,13 @@
   }
 
   // Gemini key for the AI coach is NOT stored in code (public repo; GitHub push
-  // protection blocks it). Enter it once per device in Settings — kept in
+  // protection blocks it). Enter it once per device in Settings â€” kept in
   // localStorage "ft_gemini_key" only, never synced or committed.
   const DEFAULT_GEMINI_KEY = "";
   function geminiKey() { try { return (localStorage.getItem("ft_gemini_key") || "").trim() || DEFAULT_GEMINI_KEY; } catch (e) { return DEFAULT_GEMINI_KEY; } }
 
   // ---------- Auto-update (manual banner only; never auto-reload) ----------
-  const APP_VERSION = 199;
+  const APP_VERSION = 200;
   function setFooterVersion() { const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   async function checkForUpdate() {
     setFooterVersion();
@@ -631,7 +633,7 @@
       programs: [], customExercises: [], sessions: [], foods: [], foodLog: [], recentFoods: [], body: [],
       notifications: {
         enabled: true, workoutReminder: { on: true, time: "17:00" }, nutritionReminder: { on: true, time: "20:00" },
-        missedWorkout: true, weeklySummary: { on: true, day: 0 }, restAlerts: true, restSound: true, milestones: true, lastFired: {}
+        missedWorkout: true, weeklySummary: { on: true, day: 0 }, restAlerts: true, restSound: true, milestones: true, restSetSec: 60, restExSec: 180, lastFired: {}
       },
       inbox: [], coach: { messages: [], reports: [] }, privacy: { aiSendsHistory: true }, ui: { tab: "today" }
     };
@@ -650,6 +652,8 @@
     n.nutritionReminder = Object.assign({}, d.notifications.nutritionReminder, n.nutritionReminder || {});
     n.weeklySummary = Object.assign({}, d.notifications.weeklySummary, n.weeklySummary || {});
     if (!n.lastFired || typeof n.lastFired !== "object") n.lastFired = {};
+    if (!(n.restSetSec >= 5 && n.restSetSec <= 1800)) n.restSetSec = 60; // v200: separate rest durations
+    if (!(n.restExSec >= 5 && n.restExSec <= 1800)) n.restExSec = 180;
     state.coach = Object.assign({}, d.coach, state.coach || {});
     if (!Array.isArray(state.coach.messages)) state.coach.messages = [];
     if (!Array.isArray(state.coach.reports)) state.coach.reports = [];
@@ -1289,8 +1293,12 @@
   function shortcutUrl(sec) { return "shortcuts://x-callback-url/run-shortcut?name=" + encodeURIComponent("FitTrack Rest") + "&input=text&text=" + encodeURIComponent(String(Math.max(0, Math.round(sec)))); }
   function runShortcut(sec, force) { // one app switch per call; calls within 1.5s are ignored unless forced
     const now = Date.now(); if (!force && now - scLast < 1500) return false; scLast = now;
-    try { const a = document.createElement("a"); a.href = shortcutUrl(sec); a.style.display = "none"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 300); return true; } catch (e) { return false; }
+    // v200: location.href is the most reliable way to open a custom scheme from a standalone iOS web app; must run synchronously in the tap handler
+    try { window.location.href = shortcutUrl(sec); return true; } catch (e) { return false; }
   }
+  // v200: tell the user when a rest will NOT trigger the shortcut (default method is in-app only)
+  function restHint() { if (!state.notifications.restAlerts) return "alerts off"; return rmShortcut() ? "" : "in-app only"; }
+  let restHintShown = false;
   function pushCfg() { let sub = null; try { sub = JSON.parse(lsGet(PU_SUB) || "null"); } catch (e) { sub = null; } return { url: (lsGet(PU_KEYS.url) || "").trim().replace(/\/+$/, ""), tok: (lsGet(PU_KEYS.tok) || "").trim(), vapid: (lsGet(PU_KEYS.key) || "").trim(), sub: sub }; }
   function pushReady() { const c = pushCfg(); return !!(c.tok && c.sub && c.sub.endpoint && /^(https:\/\/|http:\/\/localhost)/i.test(c.url)); }
   async function pushCall(path, body) {
@@ -1352,7 +1360,9 @@
   function rmBlock() {
     const m = rmMethod();
     let h = '<div class="rnrow"><label class="lbl" for="rmSel">Rest alert method</label></div><div class="rnrow">' + '<select id="rmSel">' + RMETHODS.map((o) => '<option value="' + o[0] + '"' + (o[0] === m ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select></div>" +
-      '<div class="rnhelp">In-app only cannot fire while iOS has paused the app. The Shortcuts timer and the push server both alert with the screen locked.</div>';
+      '<div class="rnhelp">In-app only cannot fire while iOS has paused the app. The Shortcuts timer and the push server both alert with the screen locked.</div>' +
+      (m === "app" || m === "push" ? '<div class="rnhelp"><b>The FitTrack Rest shortcut is NOT launched automatically with this setting.</b> Choose iOS Shortcuts timer (A) or Both A+B.</div>' : "") +
+      (!state.notifications.restAlerts ? '<div class="rnhelp"><b>"Rest timer alerts" above is off, so no rest alert or shortcut runs.</b> Turn it on and tap Save.</div>' : "");
     if (m === "shortcut" || m === "both") {
       h += '<div class="rnbx"><div class="rnst">iOS Shortcuts timer (A)</div><div class="rnrow"><button class="btn sec sm" data-act="sc-test">Test shortcut (10s)</button></div>' +
         '<details class="rnhelp"><summary>Set up the "FitTrack Rest" shortcut</summary><ol>' +
@@ -1933,7 +1943,7 @@
         else if (sg.status === "declined") sgh = '<div class="sub">Keeping the previous weight.</div>';
         else sgh = '<div class="sub">' + esc(sg.reason) + "</div>";
       }
-      h += '<div class="card ex' + (e.skipped ? " skipped" : "") + '"><div class="row between"><div class="row" style="gap:10px;min-width:0;flex:1">' + exThumb(e.exId) + '<div style="min-width:0"><div class="t" style="font-size:16px">' + esc(e.name) + '</div><div class="sub">Target ' + e.targetRepMin + "&ndash;" + e.targetRepMax + " reps &bull; " + e.targetSets + " sets &bull; rest " + e.restSec + 's</div></div></div><div class="exbtns"><button class="btn sec sm" data-act="wk-swap" data-ei="' + ei + '" aria-label="Swap ' + esc(e.name) + '">\u21C5 Swap</button><button class="btn sec sm" data-act="wk-skip" data-ei="' + ei + '">' + (e.skipped ? "Unskip" : "Skip") + "</button></div></div>" +
+      h += '<div class="card ex' + (e.skipped ? " skipped" : "") + '"><div class="row between"><div class="row" style="gap:10px;min-width:0;flex:1">' + exThumb(e.exId) + '<div style="min-width:0"><div class="t" style="font-size:16px">' + esc(e.name) + '</div><div class="sub">Target ' + e.targetRepMin + "&ndash;" + e.targetRepMax + " reps &bull; " + e.targetSets + " sets &bull; rest " + fmtRest(state.notifications.restSetSec) + " / " + fmtRest(state.notifications.restExSec) + '</div></div></div><div class="exbtns"><button class="btn sec sm" data-act="wk-swap" data-ei="' + ei + '" aria-label="Swap ' + esc(e.name) + '">\u21C5 Swap</button><button class="btn sec sm" data-act="wk-skip" data-ei="' + ei + '">' + (e.skipped ? "Unskip" : "Skip") + "</button></div></div>" +
         '<div class="lastln">' + (lp ? "Last (" + fmtShort(lp.date) + "): " + esc(fmtSets(lp.sets)) + esc(fmtRir(lp.sets)) : "Last: no history yet") + "</div>";
       if (e.replacedFrom) h += '<div class="sub mt">Replaced ' + esc(e.replacedFrom.name) + '</div>'; else if (e.skipReason) h += '<div class="sub mt">Skipped: equipment unavailable</div>';
       if (!e.skipped) {
@@ -1966,19 +1976,43 @@
     if (f === "painFlag" || f === "techniqueFlag") { e[f] = el.checked; save(); renderAll(true); return; }
     if (f === "done") {
       if (el.checked && !(num(set.reps) > 0)) { el.checked = false; toast("Enter reps before marking the set done."); return; }
+      const wasStarted = exStarted(e);
       set.done = el.checked; set.ts = el.checked ? Date.now() : null;
+      if (el.checked && !wasStarted) bumpExercise(activeSession(), e); // session-only reorder; saved plan untouched
       if (el.checked) { set.pk = false; set.pr = false; }
       e.completed = e.sets.length > 0 && e.sets.every((x) => x.done);
-      if (el.checked) startRest(isW ? Math.min(e.restSec, 45) : e.restSec);
+      if (el.checked) {
+        const nt = state.notifications, s = activeSession(), nx = nextExercise(s, e);
+        if (isW) startRest(Math.min(nt.restSetSec, 45));
+        else if (e.completed) startRest(nt.restExSec, nx ? nx.name : "");
+        else startRest(nt.restSetSec);
+      }
       save(); renderAll(true);
     }
   }
-  function startRest(sec) { unlockAudio(); pushStop(rest); rest = { end: Date.now() + sec * 1000, total: sec }; updateRestBar(); scheduleRestWake(); rmStart(rest); }
+  const fmtRest = (sec) => Math.floor(sec / 60) + ":" + pad2(Math.round(sec) % 60);
+  const exStarted = (x) => x.sets.some((q) => q.done) || !!(x.warm && x.warm.done);
+  function nextExercise(s, e) { // next not-skipped exercise after e that still has open sets
+    if (!s) return null; const i = s.exercises.indexOf(e);
+    for (let j = i + 1; j < s.exercises.length; j++) { const x = s.exercises[j]; if (!x.skipped && x.sets.some((q) => !q.done)) return x; }
+    return null;
+  }
+  function bumpExercise(s, e) { // e just got its first set: move it directly below the started/skipped block at the top
+    if (!s) return; const i = s.exercises.indexOf(e); if (i < 1) return;
+    let pos = 0; while (pos < i && (s.exercises[pos].skipped || exStarted(s.exercises[pos]))) pos++;
+    if (pos < i) { s.exercises.splice(i, 1); s.exercises.splice(pos, 0, e); }
+  }
+  function startRest(sec, nextName) {
+    unlockAudio(); pushStop(rest); rest = { end: Date.now() + sec * 1000, total: sec, next: nextName || "" }; rmStart(rest); // shortcut first, synchronously inside the tap gesture
+    updateRestBar(); scheduleRestWake();
+    if (!restHintShown && restHint()) { restHintShown = true; toast("Shortcut not used: " + (state.notifications.restAlerts ? "Rest alert method is In-app only" : "Rest timer alerts is off") + ". See Settings > Apple Watch."); }
+  }
   function updateRestBar() {
     const b = $("#restBar"); if (!b) return;
     if (!rest) { b.classList.remove("on"); return; }
     const rem = Math.ceil((rest.end - Date.now()) / 1000);
     if (rem <= 0) { const late = Date.now() - rest.end, pushed = !!rest.pid && !rest.dead; rest = null; clearTimeout(restWake); b.classList.remove("on"); restDone(late, pushed); return; }
+    const hn = restHint(), lb = $("#restLbl"); if (lb) lb.textContent = "Rest " + fmtRest(rest.total) + (rest.next ? " \u00b7 next: " + rest.next : "") + (hn ? " \u00b7 " + hn : "");
     b.classList.add("on"); $("#restTime").textContent = Math.floor(rem / 60) + ":" + pad2(rem % 60);
   }
   function tick() {
@@ -2198,10 +2232,12 @@
   }
 
   // ---------- SETTINGS / INBOX ----------
+  function restOpts(cur) { const v = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300]; if (v.indexOf(cur) < 0) { v.push(cur); v.sort((a, b) => a - b); } return v.map((x) => [x, fmtRest(x)]); }
   function openSettings() {
     const p = state.profile, n = state.notifications, tg = p.nutritionTargets, chk = (name, v, label) => '<label class="chip"><input type="checkbox" name="' + name + '"' + (v ? " checked" : "") + " /> " + label + "</label>";
     openModal("<h2>Settings</h2><div id=\"setForm\"><h2 class=\"sec\">Profile</h2>" + fieldsBasics(p) + "<h2 class=\"sec\">Goals</h2>" + fieldsGoal(p) + "<h2 class=\"sec\">Schedule &amp; equipment</h2>" + fieldsSchedule(p) + "<h2 class=\"sec\">Limitations</h2>" + fieldsLimits(p) +
       '<h2 class="sec">Daily nutrition targets</h2><div class="chips">' + chk("t_auto", tg.auto, "Auto-calculate from profile") + '</div><div class="f2"><div><label class="lbl">Calories (kcal)</label>' + inputHtml("t_kcal", tg.kcal) + '</div><div><label class="lbl">Protein (g)</label>' + inputHtml("t_protein", tg.protein) + '</div><div><label class="lbl">Carbs (g)</label>' + inputHtml("t_carbs", tg.carbs) + '</div><div><label class="lbl">Fat (g)</label>' + inputHtml("t_fat", tg.fat) + "</div></div>" +
+      '<h2 class="sec">Rest timer</h2><div class="f2"><div><label class="lbl">Between sets</label>' + selectHtml("rest_set", restOpts(n.restSetSec), n.restSetSec) + '</div><div><label class="lbl">Between exercises</label>' + selectHtml("rest_ex", restOpts(n.restExSec), n.restExSec) + '</div></div>' +
       '<h2 class="sec">Notifications</h2><div class="chips">' + chk("n_enabled", n.enabled, "Enabled") + chk("n_wr", n.workoutReminder.on, "Workout reminder") + chk("n_nr", n.nutritionReminder.on, "Nutrition reminder") + chk("n_miss", n.missedWorkout, "Missed workout") + chk("n_ws", n.weeklySummary.on, "Weekly summary") + chk("n_rest", n.restAlerts, "Rest timer alerts") + chk("n_sound", n.restSound !== false, "Rest timer sound") + chk("n_mile", n.milestones, "Milestones") + '</div><div class="f2"><div><label class="lbl">Workout reminder time</label>' + inputHtml("n_wr_time", n.workoutReminder.time, "time") + '</div><div><label class="lbl">Nutrition reminder time</label>' + inputHtml("n_nr_time", n.nutritionReminder.time, "time") + '</div><div><label class="lbl">Weekly summary day</label>' + selectHtml("n_ws_day", DOW.map((d, i) => [i, d]), n.weeklySummary.day) + '</div></div><div class="sub mt">Reminders appear in the app while it is open (and as browser notifications if allowed). No server push.</div><div class="sub mt">Rest timer sound: on iPhone the page must stay open (and the screen on) for the sound to play. Tap anywhere once after opening the app to enable audio.</div><button class="btn sec sm mt" data-act="set-notif-perm">Allow browser notifications</button>' +
       '<div id="rnBox">' + rnInner() + '</div>' +
       '<h2 class="sec">AI coach</h2><label class="lbl">Gemini API key (optional, overrides the built-in key; stored on this device only)</label><input type="password" name="gkey" autocomplete="off" placeholder="' + (localStorage.getItem("ft_gemini_key") ? "custom key saved" : "using built-in key") + '" /><div class="chips mt">' + chk("ai_hist", state.privacy.aiSendsHistory, "Let the AI read my workout, food and body history") + '</div><div class="row mt"><button class="btn sec sm" data-act="set-test-key">Test key</button><span class="sub" id="keyRes"></span></div>' +
@@ -2216,6 +2252,7 @@
     p.nutritionTargets = o.t_auto ? calcTargets(p) : { kcal: num(o.t_kcal) || 2000, protein: num(o.t_protein) || 100, carbs: num(o.t_carbs) || 200, fat: num(o.t_fat) || 60, auto: false };
     n.enabled = o.n_enabled; n.workoutReminder.on = o.n_wr; n.workoutReminder.time = o.n_wr_time || "17:00"; n.nutritionReminder.on = o.n_nr; n.nutritionReminder.time = o.n_nr_time || "20:00";
     n.missedWorkout = o.n_miss; n.weeklySummary.on = o.n_ws; n.weeklySummary.day = Number(o.n_ws_day); n.restAlerts = o.n_rest; n.restSound = o.n_sound; n.milestones = o.n_mile;
+    n.restSetSec = Number(o.rest_set) || 60; n.restExSec = Number(o.rest_ex) || 180;
     state.privacy.aiSendsHistory = o.ai_hist;
     if (o.gkey && o.gkey.trim()) localStorage.setItem("ft_gemini_key", o.gkey.trim());
     save(); closeModal(); renderAll(); toast("Settings saved.");
