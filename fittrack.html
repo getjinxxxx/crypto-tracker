@@ -560,7 +560,7 @@
   function geminiKey() { try { return (localStorage.getItem("ft_gemini_key") || "").trim() || DEFAULT_GEMINI_KEY; } catch (e) { return DEFAULT_GEMINI_KEY; } }
 
   // ---------- Auto-update (manual banner only; never auto-reload) ----------
-  const APP_VERSION = 200;
+  const APP_VERSION = 201;
   function setFooterVersion() { const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   async function checkForUpdate() {
     setFooterVersion();
@@ -2408,8 +2408,36 @@
   // Progress tab placeholder: Overview / Food / Body via segmented control (nav.prog)
   function renderProgressTab() {
     const sub = nav.prog || "dash";
-    const seg = '<div class="seg" role="tablist">' + [["dash", "Overview"], ["food", "Food"], ["body", "Body"]].map((s) => '<button class="' + (sub === s[0] ? "on" : "") + '" data-act="prog-sub" data-sub="' + s[0] + '">' + s[1] + "</button>").join("") + "</div>";
-    return seg + (sub === "food" ? renderFood() : sub === "body" ? renderBody() : renderToday());
+    const seg = '<div class="seg" role="tablist">' + [["dash", "Overview"], ["lifts", "Lifts"], ["food", "Food"], ["body", "Body"]].map((s) => '<button class="' + (sub === s[0] ? "on" : "") + '" data-act="prog-sub" data-sub="' + s[0] + '">' + s[1] + "</button>").join("") + "</div>";
+    return seg + (sub === "food" ? renderFood() : sub === "body" ? renderBody() : sub === "lifts" ? renderLifts() : renderToday());
+  }
+  // Lifts: per-exercise best working kg per completed session, oldest -> newest
+  function renderLifts() {
+    const by = {};
+    completedSessions().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.startedAt || 0) - (b.startedAt || 0))).forEach((s) => {
+      s.exercises.forEach((e) => {
+        if (e.skipped) return;
+        let best = 0;
+        e.sets.forEach((x) => { if (x.done && num(x.reps) > 0 && num(x.kg) > 0) best = Math.max(best, num(x.kg)); });
+        if (best > 0) (by[e.exId] = by[e.exId] || []).push({ date: s.date, kg: best });
+      });
+    });
+    const ids = Object.keys(by);
+    if (!ids.length) return '<div class="card mt"><div class="sub">No lift history yet. Finish a workout with weights and your progress shows here.</div></div>';
+    ids.sort((a, b) => by[b][by[b].length - 1].date.localeCompare(by[a][by[a].length - 1].date));
+    return ids.map((id) => {
+      const pts = by[id], first = pts[0].kg, last = pts[pts.length - 1].kg;
+      let pr = pts[0];
+      pts.forEach((p) => { if (p.kg >= pr.kg) pr = p; });
+      const cls = last > first ? "up" : last < first ? "down" : "", arrow = last > first ? "\u2191" : last < first ? "\u2193" : "\u2192";
+      let spark = "";
+      if (pts.length >= 2) {
+        const W = 120, H = 32, lo = Math.min.apply(null, pts.map((p) => p.kg)), hi = Math.max.apply(null, pts.map((p) => p.kg)), rg = hi - lo || 1;
+        const xy = pts.map((p, i) => [(2 + (i * (W - 4)) / (pts.length - 1)).toFixed(1), (H - 3 - ((p.kg - lo) / rg) * (H - 6)).toFixed(1)]);
+        spark = '<svg class="spark" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><polyline fill="none" stroke="#7fb0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + xy.map((q) => q.join(",")).join(" ") + '"/><circle cx="' + xy[xy.length - 1][0] + '" cy="' + xy[xy.length - 1][1] + '" r="3" fill="#7fb0ff"/></svg>';
+      }
+      return '<div class="card mt"><div class="row between"><b>' + esc(getEx(id).name) + '</b><span class="sub">PR ' + kgNum(pr.kg) + " kg \u00b7 " + esc(fmtShort(pr.date)) + '</span></div><div class="row between mt"><span class="' + cls + '"><b>' + kgNum(first) + " \u2192 " + kgNum(last) + " kg</b> " + arrow + "</span>" + spark + '</div><div class="sub">' + pts.length + " session" + (pts.length > 1 ? "s" : "") + "</div></div>";
+    }).join("");
   }
   function renderProfile() {
     const p = state.profile, tg = p.nutritionTargets, sub = nav.prof || "me";

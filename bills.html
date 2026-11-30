@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<link rel="manifest" href="manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="Bills" />
+<title>Bills</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #0b0c10; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #f2f2f7; max-width: 720px; margin: 0 auto; padding: 14px 12px calc(40px + env(safe-area-inset-bottom)); line-height: 1.4; overflow-x: hidden; }
+  body.locked, body.shopen { overflow: hidden; }
+  #app.hidden { display: none; }
+
+  #lock { position: fixed; inset: 0; background: #0b0c10; z-index: 500; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  #lock .lock-card { background: #1b1d26; border: 1px solid #2e313d; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; text-align: center; }
+  #lock .lk-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  #lock .lk-sub { color: #a9aebd; font-size: 13px; margin-bottom: 20px; }
+  #lock input { width: 100%; background: #12141b; border: 1px solid #3a3e4d; color: #f2f2f7; border-radius: 12px; padding: 13px 14px; font-size: 20px; text-align: center; letter-spacing: 6px; }
+  #lock input:focus { outline: none; border-color: #8f8cf5; }
+  #lock button { width: 100%; background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 14px; }
+  #lock .lk-err { color: #ff9a9a; font-size: 13px; margin-top: 12px; min-height: 16px; }
+
+  .topbar { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; padding-left: 52px; min-height: 44px; }
+  .topbar .ttl { font-size: 16px; font-weight: 800; letter-spacing: .4px; flex: 1; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn { background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 10px; padding: 11px 14px; font-size: 15px; font-weight: 800; }
+  .btn.sec { background: #2a2d3c; color: #f2f2f7; border: 1px solid #3a3e4d; font-weight: 700; }
+  .btn.dng { background: #3a2327; color: #ffb4b4; border: 1px solid #6b3a40; font-weight: 700; }
+  .btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
+  .x { background: transparent; border: 1px solid #3a3e4d; color: #c9ccd8; border-radius: 8px; width: 36px; height: 36px; font-size: 16px; flex: none; }
+
+  .pnav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .pnav .pl { flex: 1; text-align: center; min-width: 0; }
+  .pnav .pl b { display: block; font-size: 16px; }
+  .pnav .pl span { font-size: 12px; color: #a9aebd; }
+
+  .card { background: #1b1d26; border: 1px solid #2e313d; border-left: 4px solid #8f8cf5; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #cfcffb; text-transform: uppercase; display: flex; gap: 8px; }
+  .card h2 .sp { flex: 1; }
+  .big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hint { color: #a9aebd; font-size: 12px; margin: 4px 0 0; }
+  .empty { color: #a9aebd; font-size: 14px; text-align: center; padding: 14px 8px; }
+
+  .brow { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #2a2d38; cursor: pointer; }
+  .brow:first-of-type { border-top: none; }
+  .brow .l { flex: 1; min-width: 0; }
+  .brow .m { font-weight: 700; overflow-wrap: anywhere; }
+  .brow .d { font-size: 12px; color: #a9aebd; overflow-wrap: anywhere; }
+  .brow .a { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .brow .a small { display: block; font-size: 11px; font-weight: 600; color: #a9aebd; }
+  .tag { display: inline-block; background: #2b2745; color: #d6d4ff; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; margin-right: 4px; }
+  .tag.ok { background: #123a2c; color: #34d399; }
+
+  input[type=text], select { background: #12141b; color: #f2f2f7; border: 1px solid #3a3e4d; border-radius: 8px; padding: 10px; font-size: 16px; min-width: 0; font-family: inherit; width: 100%; }
+  input:focus, select:focus { outline: none; border-color: #8f8cf5; }
+  label.fl { display: block; font-size: 12px; color: #a9aebd; margin: 12px 0 3px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { background: #23263a; border: 1px solid #3a3e4d; color: #dcdcfb; border-radius: 999px; padding: 8px 13px; font-size: 14px; }
+  .chip.on { background: #8f8cf5; color: #0f0f1a; border-color: #8f8cf5; font-weight: 800; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .acts .btn { flex: 1 1 110px; }
+  .ferr { color: #ff9a9a; font-size: 12px; margin-top: 6px; min-height: 14px; }
+
+  #sheet { position: fixed; inset: 0; z-index: 400; display: none; }
+  #sheet.on { display: block; }
+  #sheet .sh-back { position: absolute; inset: 0; background: rgba(0,0,0,.65); }
+  #sheet .sh-box { position: absolute; left: 0; right: 0; bottom: 0; max-width: 720px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: #1b1d26; border: 1px solid #2e313d; border-radius: 18px 18px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); }
+  #sheet h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  #sheet h3 span { flex: 1; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 700; max-width: 520px; margin: 0 auto; background: #2a2d3c; color: #f2f2f7; border: 1px solid #5b5f78; border-radius: 12px; padding: 10px 12px; font-size: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .foot { text-align: center; color: #8d92a3; font-size: 11px; margin-top: 18px; }
+</style>
+</head>
+<body class="locked">
+
+<div id="lock">
+  <div class="lock-card">
+    <div class="lk-title">Bills</div>
+    <div class="lk-sub">Enter passcode to view</div>
+    <input id="lockInput" type="password" inputmode="numeric" maxlength="12" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="off" />
+    <button id="lockBtn">Unlock</button>
+    <div class="lk-err" id="lockErr"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="ttl">BILLS</div>
+    <button type="button" class="btn sm" data-act="add">+ Add</button>
+  </div>
+  <div id="main"></div>
+  <div class="foot">Bills &bull; <span id="footVer"></span></div>
+  <div id="sheet"></div>
+</div>
+
+<script>
+// ===== CARD ENGINE (keep identical in debt.html) =====
+var CE = (function () {
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function dim(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+  function isoD(y, m0, d) { var t = new Date(y, m0, d); return t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()); }
+  function parseIso(s) { return [parseInt(s.slice(0, 4), 10), parseInt(s.slice(5, 7), 10) - 1, parseInt(s.slice(8, 10), 10)]; }
+  function addMonthsIso(iso, n) {
+    var a = parseIso(iso), t = a[0] * 12 + a[1] + n, y = Math.floor(t / 12), m = t % 12;
+    return isoD(y, m, Math.min(a[2], dim(y, m)));
+  }
+  function keyOf(iso) { return String(iso).slice(0, 7); }
+  function keyParts(key) { return [parseInt(key.slice(0, 4), 10), parseInt(key.slice(5, 7), 10) - 1]; }
+  function keyAdd(key, n) { var p = keyParts(key), t = p[0] * 12 + p[1] + n; return Math.floor(t / 12) + "-" + p2((t % 12) + 1); }
+  function closeDay(card, y, m0) { return Math.min(card.cutoffDay, dim(y, m0)); }
+  function stmtKeyOf(card, iso) {
+    var a = parseIso(iso), k = a[0] + "-" + p2(a[1] + 1);
+    return a[2] <= closeDay(card, a[0], a[1]) ? k : keyAdd(k, 1);
+  }
+  function stmtDates(card, key) {
+    var p = keyParts(key), y = p[0], m0 = p[1];
+    var close = isoD(y, m0, closeDay(card, y, m0));
+    var pk = keyParts(keyAdd(key, -1));
+    var start = isoD(pk[0], pk[1], closeDay(card, pk[0], pk[1]) + 1);
+    var dueKey = card.dueDay > card.cutoffDay ? key : keyAdd(key, 1);
+    var dp = keyParts(dueKey);
+    var due = isoD(dp[0], dp[1], Math.min(card.dueDay, dim(dp[0], dp[1])));
+    return { start: start, close: close, due: due };
+  }
+  function instPmt(inst) {
+    var P = inst.principal, n = inst.months, r = (inst.apr || 0) / 100 / 12;
+    if (n < 1) return P;
+    if (!r) return Math.round(P / n);
+    return Math.round(P * r / (1 - Math.pow(1 + r, -n)));
+  }
+  function instSchedule(inst) {
+    var n = Math.max(1, inst.months), r = (inst.apr || 0) / 100 / 12, pmt = instPmt(inst), bal = inst.principal, rows = [];
+    for (var i = 0; i < n; i++) {
+      var intr = Math.round(bal * r), prin = pmt - intr;
+      if (i === n - 1) prin = bal;
+      bal -= prin;
+      rows.push({ i: i, date: addMonthsIso(inst.startDate, i), pay: prin + intr, int: intr, prin: prin, balAfter: bal });
+    }
+    return rows;
+  }
+  function postings(S, card, today, all) {
+    var out = [], i, t, rows, j;
+    for (i = 0; i < S.txns.length; i++) {
+      t = S.txns[i];
+      if (t.cardId === card.id && !t.skipped && (all || t.date <= today)) out.push({ date: t.date, amt: t.amt, catId: t.catId, kind: "txn", open: !!t.opening, sched: t.status === "scheduled" && t.date > today });
+    }
+    var ins = S.installments || [];
+    for (i = 0; i < ins.length; i++) {
+      if (ins[i].cardId !== card.id) continue;
+      rows = instSchedule(ins[i]);
+      for (j = 0; j < rows.length; j++) {
+        if (rows[j].date <= today) out.push({ date: rows[j].date, amt: rows[j].pay, catId: ins[i].catId, kind: "inst" });
+      }
+    }
+    return out;
+  }
+  function statements(S, card, today) {
+    var posts = postings(S, card, today, true), pays = [], i, k;
+    for (i = 0; i < S.payments.length; i++) if (S.payments[i].cardId === card.id) pays.push(S.payments[i]);
+    if (!posts.length && !pays.length) return [];
+    var byKey = {}, schBy = {}, payBy = {}, minKey = null, maxKey = stmtKeyOf(card, today);
+    for (i = 0; i < posts.length; i++) { k = stmtKeyOf(card, posts[i].date); if (k > maxKey) maxKey = k; }
+    for (i = 0; i < posts.length; i++) {
+      k = stmtKeyOf(card, posts[i].date);
+      byKey[k] = (byKey[k] || 0) + posts[i].amt;
+      if (posts[i].sched) schBy[k] = (schBy[k] || 0) + posts[i].amt;
+      if (minKey === null || k < minKey) minKey = k;
+    }
+    for (i = 0; i < pays.length; i++) {
+      k = pays[i].stmtKey;
+      (payBy[k] = payBy[k] || []).push({ date: pays[i].date, amt: pays[i].amt });
+      if (minKey === null || k < minKey) minKey = k;
+      if (k > maxKey) maxKey = k;
+    }
+    var out = [], prev = null, carry = [], key = minKey, guard = 0;
+    var st = S.settings || {}, minFixed = st.minFixed == null ? 50000 : st.minFixed, minPct = st.minPct == null ? 5 : st.minPct;
+    while (key <= maxKey && guard++ < 1200) {
+      var d = stmtDates(card, key), s = { key: key, start: d.start, close: d.close, due: d.due, charges: byKey[key] || 0, sched: schBy[key] || 0, interest: 0, total: 0, paid: 0, remaining: 0, min: 0, status: "Open", est: false, skip: false, pieces: [], remAtDue: 0 };
+      if (prev && today > prev.due) s.interest = Math.round(Math.max(0, prev.remAtDue) * (card.apr || 0) / 100 / 12);
+      s.total = Math.max(0, s.charges + s.interest);
+      var pieces = (payBy[key] || []).concat(carry), sum = 0;
+      for (i = 0; i < pieces.length; i++) sum += pieces[i].amt;
+      s.pieces = pieces;
+      s.paid = Math.min(s.total, sum);
+      carry = [];
+      var ex = sum - s.paid;
+      for (i = pieces.length - 1; i >= 0 && ex > 0; i--) {
+        var take = Math.min(ex, pieces[i].amt);
+        if (take > 0) { carry.push({ date: pieces[i].date, amt: take }); ex -= take; }
+      }
+      s.remaining = s.total - s.paid;
+      s.est = s.close > today;
+      if (s.remaining === 0 && s.total > 0) s.status = "Paid";
+      else if (s.start > today) s.status = "Upcoming";
+      else if (s.remaining > 0 && today > s.due) s.status = "Overdue";
+      else if (s.paid > 0) s.status = "Partial";
+      else s.status = "Open";
+      s.skip = s.total === 0 && s.paid === 0;
+      var cFix = card.minFixed == null ? minFixed : card.minFixed, cPct = card.minPct == null ? minPct : card.minPct, mn = Math.max(cFix, Math.round(s.total * cPct / 100));
+      if (card.minCeil) mn = Math.ceil(mn / 100) * 100;
+      s.min = Math.min(s.remaining, Math.max(0, Math.min(s.total, mn) - s.paid));
+      var atDue = 0;
+      for (i = 0; i < pieces.length; i++) if (pieces[i].date <= s.due) atDue += pieces[i].amt;
+      s.remAtDue = s.total - atDue;
+      out.push(s);
+      prev = s;
+      key = keyAdd(key, 1);
+    }
+    return out;
+  }
+  function balance(S, card, today) {
+    var posts = postings(S, card, today, true), stm = statements(S, card, today), b = 0, i;
+    for (i = 0; i < posts.length; i++) if (!posts[i].sched) b += posts[i].amt;
+    for (i = 0; i < stm.length; i++) b += stm[i].interest;
+    for (i = 0; i < S.payments.length; i++) if (S.payments[i].cardId === card.id && S.payments[i].date <= today) b -= S.payments[i].amt;
+    return b;
+  }
+  // Scheduled (future recurring) charges: not in balance until their date; they do count in statement totals (dues).
+  function schedTotal(S, card, today) {
+    var posts = postings(S, card, today, true), r = { total: 0, count: 0 };
+    for (var i = 0; i < posts.length; i++) if (posts[i].sched) { r.total += posts[i].amt; r.count++; }
+    return r;
+  }
+  function util(bal, limit) { return bal > 0 && limit > 0 ? Math.round(bal * 1000 / limit) / 10 : 0; }
+  // Default Pay-on = latest payday (13th or 28th) on or before the due date.
+  function payDefault(due) {
+    var p = parseIso(due), y = p[0], m = p[1], d = p[2];
+    if (d >= 28) return isoD(y, m, 28);
+    if (d >= 13) return isoD(y, m, 13);
+    return isoD(y, m - 1, 28);
+  }
+  // Effective payday for a statement: saved choice (never after due date) or the default.
+  function payOf(S, cardId, key, due) {
+    var v = S && S.payOn && S.payOn[cardId + "|" + key], def = payDefault(due);
+    if (typeof v === "string" && /^\d{4}-\d{2}-(13|28)$/.test(v) && v <= due) return v;
+    return def;
+  }
+  function snapshot(S, today) {
+    var owed = 0, spent = 0, stmts = [], next = null, mk = keyOf(today), prevFirst = keyAdd(mk, -1) + "-01";
+    for (var c = 0; c < S.cards.length; c++) {
+      var card = S.cards[c], list = statements(S, card, today).filter(function (s) { return !s.skip; }), i, s;
+      if (card.archived) {
+        for (i = 0; i < list.length; i++) if (list[i].remaining > 0) owed += list[i].remaining;
+      } else {
+        var bal = balance(S, card, today);
+        if (bal > 0) owed += bal;
+        var ps = postings(S, card, today);
+        for (i = 0; i < ps.length; i++) if (keyOf(ps[i].date) === mk && !ps[i].open) spent += ps[i].amt;
+      }
+      for (i = 0; i < list.length; i++) {
+        s = list[i];
+        if (s.remaining > 0 || (i >= list.length - 3 && s.due >= prevFirst)) {
+          stmts.push({ cardId: card.id, card: card.nickname, key: s.key, due: s.due, pay: payOf(S, card.id, s.key, s.due), total: s.total, remaining: s.remaining, status: s.status });
+          if (s.remaining > 0 && (!next || s.due < next.date)) next = { cardId: card.id, card: card.nickname, date: s.due, amt: s.remaining };
+        }
+      }
+    }
+    return { at: Date.now(), owed: owed, spentMonth: spent, next: next, stmts: stmts };
+  }
+  return { dim: dim, isoD: isoD, parseIso: parseIso, addMonthsIso: addMonthsIso, keyOf: keyOf, keyAdd: keyAdd, closeDay: closeDay,
+    stmtKeyOf: stmtKeyOf, stmtDates: stmtDates, instPmt: instPmt, instSchedule: instSchedule, postings: postings,
+    statements: statements, balance: balance, schedTotal: schedTotal, util: util, snapshot: snapshot, payDefault: payDefault, payOf: payOf };
+})();
+// ===== END CARD ENGINE =====
+</script>
+
+<script>
+(function () {
+  "use strict";
+  const LS = "billsV1", LS_CARDS = "cardTrackerV1";
+  const DB_URL = "https://crypto-tracker-bfefb-default-rtdb.asia-southeast1.firebasedatabase.app";
+  const CLIENT_ID = Math.random().toString(36).slice(2) + Date.now();
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const $ = function (id) { return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function num(v) { const n = Number(v); return isNaN(n) ? 0 : n; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function escH(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function peso(n) { return "\u20B1" + num(n).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function toast(msg) {
+    let t = $("toast"); if (t) t.remove();
+    t = document.createElement("div"); t.id = "toast"; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 3500);
+  }
+  // cutoff helpers (copied from debt.html)
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function isoD(y, m0, d) { const t = new Date(y, m0, d); return t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()); }
+  function dimOf(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+  function parseIso(s) { return [parseInt(s.slice(0, 4), 10), parseInt(s.slice(5, 7), 10) - 1, parseInt(s.slice(8, 10), 10)]; }
+  function addDaysIso(s, n) { const a = parseIso(s); return isoD(a[0], a[1], a[2] + n); }
+  function loadCutDays() {
+    let a = 13, b = 28;
+    try {
+      const j = JSON.parse(localStorage.getItem("debtCutoffDays") || "null");
+      if (j) { a = Math.round(Number(j.a)); b = Math.round(Number(j.b)); }
+    } catch (e) {}
+    if (!(a >= 1 && a <= 28)) a = 13;
+    if (!(b === 0 || (b > a && b <= 31))) b = 28;
+    return { a: a, b: b };
+  }
+  function cutEndDay(cd, y, m0) { const D = dimOf(y, m0); return cd.b ? Math.min(cd.b, D) : D; }
+  function periodOf(s) {
+    const cd = loadCutDays(), p = parseIso(s), y = p[0], m0 = p[1], x = p[2];
+    const c2 = cutEndDay(cd, y, m0);
+    if (x <= cd.a) {
+      const pm = new Date(y, m0 - 1, 1), py = pm.getFullYear(), pmo = pm.getMonth();
+      const pc2 = cutEndDay(cd, py, pmo);
+      return { start: pc2 >= dimOf(py, pmo) ? isoD(y, m0, 1) : isoD(py, pmo, pc2 + 1), end: isoD(y, m0, cd.a) };
+    }
+    if (x <= c2) return { start: isoD(y, m0, cd.a + 1), end: isoD(y, m0, c2) };
+    return { start: isoD(y, m0, c2 + 1), end: isoD(y, m0 + 1, cd.a) };
+  }
+  function todayIso() { const n = new Date(); return isoD(n.getFullYear(), n.getMonth(), n.getDate()); }
+  function shortDate(s) { const a = parseIso(s); return MONTHS[a[1]] + " " + a[2]; }
+  function keyOfIso(s) { return s.slice(0, 7); }
+  function dueIn(key, day) { const y = parseInt(key.slice(0, 4), 10), m0 = parseInt(key.slice(5, 7), 10) - 1; return isoD(y, m0, Math.min(day, dimOf(y, m0))); }
+
+  // ---------- bills state ----------
+  let BS = null, CS = null, saveTimer = null, sheet = null, cloudOk = { bills: false, cards: false };
+  const ui = { P: null };
+
+  function fresh() { return { v: 1, u: 0, bills: [], paid: {}, mig: {}, bak: {} }; }
+  function sanitize(s) {
+    if (!s || typeof s !== "object") s = fresh();
+    s.v = 1; s.u = num(s.u);
+    s.bills = (Array.isArray(s.bills) ? s.bills : []).filter(function (b) { return b && typeof b === "object" && b.id; });
+    s.bills.forEach(function (b) {
+      b.name = String(b.name || "Bill"); b.amount = Math.round(num(b.amount) * 100) / 100;
+      b.dueDay = Math.min(31, Math.max(1, Math.round(num(b.dueDay)) || 1));
+      if (b.via !== "card" && b.via !== "salary") b.via = "manual";
+      if (b.via !== "card") b.cardId = null; else b.cardId = b.cardId || null;
+      b.recId = b.recId || null;
+      if (!/^\d{4}-\d{2}$/.test(String(b.startMonth || ""))) b.startMonth = keyOfIso(todayIso());
+      b.months = Math.max(0, Math.round(num(b.months)));
+      b.active = b.active !== false;
+    });
+    if (!s.paid || typeof s.paid !== "object" || Array.isArray(s.paid)) s.paid = {};
+    if (!s.mig || typeof s.mig !== "object" || Array.isArray(s.mig)) s.mig = {};
+    if (!s.bak || typeof s.bak !== "object" || Array.isArray(s.bak)) s.bak = {};
+    return s;
+  }
+  function billsCloudSave() {
+    const payload = JSON.stringify({ stateJson: JSON.stringify(BS), updatedAt: BS.u, client: CLIENT_ID });
+    return fetch(DB_URL + "/bills/state.json", { method: "PUT", body: payload, keepalive: payload.length < 60000 }).catch(function (e) { console.warn("[bills] cloud save failed", e); });
+  }
+  function persist(now) {
+    BS.u = Date.now();
+    try { localStorage.setItem(LS, JSON.stringify(BS)); } catch (e) {}
+    clearTimeout(saveTimer);
+    if (now) { saveTimer = null; return billsCloudSave(); }
+    saveTimer = setTimeout(function () { saveTimer = null; billsCloudSave(); }, 600);
+  }
+  function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; billsCloudSave(); } }
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+
+  function loadLocal() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {}
+    BS = sanitize(s);
+  }
+  async function loadCloudBills() {
+    try {
+      const res = await fetch(DB_URL + "/bills/state.json?ts=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return false;
+      const remote = await res.json();
+      cloudOk.bills = true;
+      if (remote && typeof remote.stateJson === "string") {
+        const s = JSON.parse(remote.stateJson);
+        if (s && typeof s === "object" && num(remote.updatedAt) > num(BS.u)) {
+          BS = sanitize(s); try { localStorage.setItem(LS, JSON.stringify(BS)); } catch (e) {}
+          return true;
+        }
+      }
+      if (BS.u && !remote) billsCloudSave();
+    } catch (e) {}
+    return false;
+  }
+
+  // ---------- cards state (raw object is kept as is; only recurring/txns/snap/u/mig/billId are touched) ----------
+  function cardsNormalize(s) {
+    if (!s || typeof s !== "object" || !Array.isArray(s.cards) || !Array.isArray(s.txns)) return null;
+    ["payments", "installments", "recurring"].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
+    if (!s.settings || typeof s.settings !== "object") s.settings = { minFixed: 50000, minPct: 5 };
+    if (!s.mig || typeof s.mig !== "object") s.mig = {};
+    s.u = num(s.u);
+    return s;
+  }
+  function loadCardsLocal() {
+    try { const s = cardsNormalize(JSON.parse(localStorage.getItem(LS_CARDS) || "null")); if (s) CS = s; } catch (e) {}
+  }
+  async function loadCloudCards() {
+    try {
+      const res = await fetch(DB_URL + "/cards/state.json?ts=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return false;
+      const remote = await res.json();
+      cloudOk.cards = true;
+      if (remote && typeof remote.stateJson === "string") {
+        const s = cardsNormalize(JSON.parse(remote.stateJson));
+        if (s && num(remote.updatedAt) > num(CS ? CS.u : 0)) {
+          CS = s; try { localStorage.setItem(LS_CARDS, JSON.stringify(CS)); } catch (e) {}
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+  function cardsPersist() {
+    if (!CS) return Promise.resolve();
+    CS.u = Date.now();
+    try { CS.snap = CE.snapshot(CS, todayIso()); } catch (e) { console.warn("[bills] snapshot failed", e); }
+    try { localStorage.setItem(LS_CARDS, JSON.stringify(CS)); } catch (e) {}
+    const payload = JSON.stringify({ stateJson: JSON.stringify(CS), updatedAt: CS.u, client: CLIENT_ID });
+    return fetch(DB_URL + "/cards/state.json", { method: "PUT", body: payload, keepalive: payload.length < 60000 }).catch(function (e) { console.warn("[bills] cards save failed", e); });
+  }
+  function cardById(id) { return CS ? CS.cards.find(function (c) { return c.id === id; }) : null; }
+  function cardLabel(c) { return c ? (c.nickname || c.bank || "Card") + " \u2022\u2022\u2022" + c.last4 : "(card not found)"; }
+  function activeCards() { return CS ? CS.cards.filter(function (c) { return !c.archived; }) : []; }
+  function stampO(o) { o.updatedAt = Date.now(); return o; }
+  function mkO(o) { const n = Date.now(); o.id = uid(); o.createdAt = n; o.updatedAt = n; return o; }
+
+  // ---------- card recurring series (same rules as cards.html generateRecurring) ----------
+  function recLimit(r, t) {
+    let lim = CE.addMonthsIso(t, 12); const n = num(r.months);
+    if (r.endDate || n > 0) {
+      lim = "9999-12-31";
+      if (n > 0) { const k = CE.keyAdd(CE.keyOf(r.startDate), n - 1), y = parseInt(k.slice(0, 4), 10), m0 = parseInt(k.slice(5, 7), 10) - 1; lim = CE.isoD(y, m0, CE.dim(y, m0)); }
+      if (r.endDate && r.endDate < lim) lim = r.endDate;
+    }
+    return lim;
+  }
+  function genSeries(r) {
+    const t = todayIso(), have = {}; let made = 0;
+    CS.txns.forEach(function (x) {
+      if (x.recId === r.id) {
+        have[r.id + "|" + x.recMonth] = 1; have[r.id + "|" + x.date] = 1;
+        const cd = !x.skipped && cardById(x.cardId);
+        if (cd) have[r.id + "|S" + CE.stmtKeyOf(cd, x.date)] = 1;
+      }
+    });
+    if (!r.active || !r.startDate) return 0;
+    const lim = recLimit(r, t), nMax = num(r.months) > 0 ? num(r.months) : 100000, cd0 = cardById(r.cardId);
+    let key = CE.keyOf(r.startDate), guard = 0, idx = 0;
+    while (guard++ < 600 && idx < nMax) {
+      const y = parseInt(key.slice(0, 4), 10), m0 = parseInt(key.slice(5, 7), 10) - 1;
+      const date = CE.isoD(y, m0, Math.min(r.day, CE.dim(y, m0)));
+      if (date > lim) break;
+      if (date >= r.startDate && !have[r.id + "|" + key] && !have[r.id + "|" + date] && !(cd0 && have[r.id + "|S" + CE.stmtKeyOf(cd0, date)]) && r.skipMonths.indexOf(key) < 0) {
+        const o = { cardId: r.cardId, date: date, amt: r.amt, merchant: r.merchant, catId: r.catId, notes: "", recId: r.id, recMonth: key };
+        if (date > t) o.status = "scheduled";
+        CS.txns.push(mkO(o));
+        have[r.id + "|" + key] = 1; made++;
+      }
+      key = CE.keyAdd(key, 1); idx++;
+    }
+    return made;
+  }
+  function dropFuture(r, onlyPlain) {
+    const t = todayIso(), before = CS.txns.length;
+    CS.txns = CS.txns.filter(function (x) { return !(x.recId === r.id && x.status === "scheduled" && x.date > t && (!onlyPlain || (!x.notes && !x.skipped))); });
+    return before - CS.txns.length;
+  }
+  // Create/update/stop the Card Tracker series for a bill. Returns true when cards state changed.
+  function syncCardSeries(b) {
+    if (!CS) return false;
+    let r = b.recId ? CS.recurring.find(function (x) { return x.id === b.recId; }) : null;
+    if (b.via !== "card" || !b.active) {
+      if (!r || r.active === false) return false;
+      r.active = false; stampO(r); dropFuture(r, false);
+      return true;
+    }
+    if (!cardById(b.cardId)) return false;
+    const start = dueIn(b.startMonth, b.dueDay);
+    if (!r) {
+      r = mkO({ cardId: b.cardId, merchant: b.name, amt: Math.round(b.amount * 100), catId: "bills", day: b.dueDay, startDate: start, months: b.months, endDate: "", active: true, skipMonths: [], billId: b.id });
+      CS.recurring.push(r); b.recId = r.id;
+    } else {
+      r.cardId = b.cardId; r.merchant = b.name; r.amt = Math.round(b.amount * 100); r.day = b.dueDay; r.startDate = start; r.months = b.months; r.active = true; r.billId = b.id;
+      if (!Array.isArray(r.skipMonths)) r.skipMonths = [];
+      stampO(r);
+      dropFuture(r, true);
+    }
+    genSeries(r);
+    return true;
+  }
+
+  // ---------- Anytime Fitness migration (idempotent; additive; backup first) ----------
+  function migrateAnytime() {
+    if (BS.mig.anytime_v201) return false;
+    if (!CS || !cloudOk.bills || !cloudOk.cards) return false;
+    const c = CS.cards.find(function (x) { return !x.archived && String(x.last4) === "8009" && /rcbc/i.test(String(x.bank || "")); });
+    if (!c) return false;
+    const r = CS.recurring.find(function (x) { return x.cardId === c.id && /anytime\s*fitness/i.test(String(x.merchant || "")) && num(x.amt) === 225000; });
+    if (!r) return false;
+    const have = BS.bills.find(function (b) { return b.recId === r.id; });
+    if (have) {
+      BS.mig.anytime_v201 = Date.now(); persist(true);
+      if (!r.billId) { r.billId = have.id; cardsPersist(); }
+      return false;
+    }
+    BS.bak.anytime_v201 = JSON.parse(JSON.stringify(r));
+    CS.mig.bak_anytime_bill_v201 = JSON.parse(JSON.stringify(r));
+    const n = Date.now();
+    const bill = { id: uid(), name: "Anytime Fitness", amount: 2250, dueDay: 5, via: "card", cardId: c.id, recId: r.id, startMonth: "2026-12", months: 12, active: r.active !== false, createdAt: n, updatedAt: n };
+    BS.bills.push(bill);
+    BS.mig.anytime_v201 = n;
+    persist(true);
+    r.billId = bill.id;
+    CS.mig.anytime_bill_v201 = n;
+    cardsPersist();
+    return true;
+  }
+
+  // ---------- occurrences ----------
+  function occIn(b, start, end) {
+    if (!b.active) return null;
+    const s = parseIso(start), e = parseIso(end);
+    let t = s[0] * 12 + s[1]; const tEnd = e[0] * 12 + e[1];
+    for (; t <= tEnd; t++) {
+      const y = Math.floor(t / 12), m0 = t % 12, key = y + "-" + p2(m0 + 1);
+      if (key < b.startMonth) continue;
+      if (b.months > 0 && key >= CE.keyAdd(b.startMonth, b.months)) continue;
+      const d = dueIn(key, b.dueDay);
+      if (d >= start && d <= end) return { date: d, key: key };
+    }
+    return null;
+  }
+  function periodLabel(P) { return shortDate(P.start) + " \u2013 " + shortDate(P.end); }
+
+  // ---------- render ----------
+  function viaTag(b) {
+    if (b.via === "card") return "Auto-debit: " + cardLabel(cardById(b.cardId));
+    return b.via === "salary" ? "Salary deduct" : "Manual pay";
+  }
+  function render() {
+    if (!ui.P) ui.P = periodOf(todayIso());
+    const P = ui.P, cur = periodOf(todayIso()), isCur = P.start === cur.start;
+    const groups = { manual: [], card: [], salary: [] }, tot = { manual: 0, card: 0, salary: 0 };
+    BS.bills.forEach(function (b) {
+      const o = occIn(b, P.start, P.end); if (!o) return;
+      groups[b.via].push({ b: b, o: o }); tot[b.via] += b.amount;
+    });
+    ["manual", "card", "salary"].forEach(function (k) { groups[k].sort(function (x, y) { return x.o.date < y.o.date ? -1 : x.o.date > y.o.date ? 1 : 0; }); });
+    const all = tot.manual + tot.card + tot.salary, count = groups.manual.length + groups.card.length + groups.salary.length;
+    let h = "<div class='pnav'><button class='x' data-act='prev' aria-label='Previous cutoff'>\u2039</button>" +
+      "<div class='pl'><b>" + escH(periodLabel(P)) + "</b><span>" + (isCur ? "This cutoff" : "Cutoff") + "</span></div>" +
+      "<button class='x' data-act='next' aria-label='Next cutoff'>\u203A</button></div>";
+    h += "<div class='card'><h2>Bills this cutoff</h2><div class='big' id='cutTotal'>" + peso(all) + "</div>" +
+      "<div class='hint'>Manual " + peso(tot.manual) + " \u00b7 Card " + peso(tot.card) + " \u00b7 Salary " + peso(tot.salary) + "</div>" +
+      (isCur ? "" : "<div style='margin-top:8px'><button class='btn sec sm' data-act='today'>Back to this cutoff</button></div>") + "</div>";
+    if (!count) h += "<div class='empty'>No bills due in this cutoff.</div>";
+    [["manual", "Manual pay"], ["card", "Card auto-debit"], ["salary", "Salary deduction"]].forEach(function (g) {
+      const list = groups[g[0]]; if (!list.length) return;
+      h += "<div class='card'><h2><span>" + g[1] + "</span><span class='sp'></span><span>" + peso(tot[g[0]]) + "</span></h2>";
+      list.forEach(function (x) {
+        const b = x.b, paid = b.via === "manual" && BS.paid[b.id + "|" + x.o.key];
+        h += "<div class='brow' data-act='edit' data-id='" + escH(b.id) + "'><div class='l'><div class='m'>" + escH(b.name) + "</div>" +
+          "<div class='d'><span class='tag'>" + escH(viaTag(b)) + "</span>" + (paid ? "<span class='tag ok'>Paid</span>" : "") + (b.months > 0 ? b.months + " months" : "") + "</div></div>" +
+          "<div class='a'>" + peso(b.amount) + "<small>due " + shortDate(x.o.date) + "</small></div></div>";
+      });
+      h += "</div>";
+    });
+    h += "<div class='hint' style='padding:0 4px'>Card bills are already inside the card statement. Salary bills are already taken out of your take-home. Only Manual bills still need paying by you.</div>";
+    $("main").innerHTML = h;
+  }
+
+  // ---------- sheet ----------
+  function openSheet(html) { $("sheet").innerHTML = "<div class='sh-back' data-act='closesheet'></div><div class='sh-box'>" + html + "</div>"; $("sheet").classList.add("on"); document.body.classList.add("shopen"); }
+  function closeSheet() { $("sheet").classList.remove("on"); $("sheet").innerHTML = ""; document.body.classList.remove("shopen"); sheet = null; }
+  function viaChips() {
+    return [["manual", "Manual"], ["card", "Card"], ["salary", "Salary deduction"]].map(function (v) {
+      return "<button type='button' class='chip" + (sheet.via === v[0] ? " on" : "") + "' data-act='via' data-id='" + v[0] + "'>" + v[1] + "</button>";
+    }).join("");
+  }
+  function cardSelect() {
+    const cards = activeCards();
+    if (sheet.via !== "card") return "";
+    if (!cards.length) return "<div class='ferr'>No cards found. Add a card in Card Tracker first.</div>";
+    return "<label class='fl' for='bCard'>Which card</label><select id='bCard'>" + cards.map(function (c) {
+      return "<option value='" + escH(c.id) + "'" + (c.id === sheet.cardId ? " selected" : "") + ">" + escH(cardLabel(c)) + "</option>";
+    }).join("") + "</select>";
+  }
+  function openBill(id) {
+    const b = id ? BS.bills.find(function (x) { return x.id === id; }) : null;
+    if (id && !b) return;
+    const cards = activeCards();
+    sheet = { id: id || null, via: b ? b.via : "manual", cardId: b && b.cardId ? b.cardId : (cards[0] ? cards[0].id : null) };
+    openSheet("<h3><span>" + (b ? "Edit bill" : "Add bill") + "</span><button class='x' data-act='closesheet'>\u2715</button></h3>" +
+      "<label class='fl' for='bName'>Name</label><input id='bName' type='text' maxlength='60' placeholder='e.g. Anytime Fitness' value='" + escH(b ? b.name : "") + "'>" +
+      "<div class='two'><div><label class='fl' for='bAmt'>Amount</label><input id='bAmt' type='text' inputmode='decimal' value='" + (b ? b.amount : "") + "'></div>" +
+      "<div><label class='fl' for='bDay'>Due day (1-31)</label><input id='bDay' type='text' inputmode='numeric' maxlength='2' value='" + (b ? b.dueDay : "") + "'></div></div>" +
+      "<label class='fl'>Paid via</label><div class='chips' id='bVia'>" + viaChips() + "</div><div id='bCardBox'>" + cardSelect() + "</div>" +
+      "<div class='ferr' id='bErr'></div>" +
+      "<div class='acts'><button class='btn' data-act='save'>Save</button>" + (b ? "<button class='btn dng' data-act='del'>Delete</button>" : "") + "</div>");
+    setTimeout(function () { const a = $("bName"); if (a && !b) a.focus(); }, 60);
+  }
+  function saveBill() {
+    const name = $("bName").value.trim(), amt = Number(String($("bAmt").value).replace(/[\u20B1,\s]/g, "")), day = Math.round(Number($("bDay").value));
+    const err = $("bErr");
+    if (!name) { err.textContent = "Enter a name."; return; }
+    if (!(amt > 0) || !isFinite(amt)) { err.textContent = "Enter an amount above 0."; return; }
+    if (!(day >= 1 && day <= 31)) { err.textContent = "Due day must be 1 to 31."; return; }
+    let cardId = null;
+    if (sheet.via === "card") {
+      const sel = $("bCard"); cardId = sel ? sel.value : null;
+      if (!cardId || !cardById(cardId)) { err.textContent = "Pick a card."; return; }
+    }
+    const amount = Math.round(amt * 100) / 100, now = Date.now();
+    let b = sheet.id ? BS.bills.find(function (x) { return x.id === sheet.id; }) : null;
+    if (b) {
+      b.name = name; b.amount = amount; b.dueDay = day; b.via = sheet.via; b.cardId = cardId; b.updatedAt = now;
+    } else {
+      const today = todayIso(), thisKey = keyOfIso(today);
+      b = { id: uid(), name: name, amount: amount, dueDay: day, via: sheet.via, cardId: cardId, recId: null, startMonth: dueIn(thisKey, day) >= today ? thisKey : CE.keyAdd(thisKey, 1), months: 0, active: true, createdAt: now, updatedAt: now };
+      BS.bills.push(b);
+    }
+    const touchCards = syncCardSeries(b);
+    persist(true);
+    if (touchCards) { cardsPersist(); }
+    closeSheet(); render(); toast("Saved");
+  }
+  function deleteBill() {
+    const b = BS.bills.find(function (x) { return x.id === sheet.id; }); if (!b) return;
+    if (!confirm("Delete " + b.name + "?" + (b.via === "card" ? " Future scheduled card charges are removed. Posted ones stay." : ""))) return;
+    let touched = false;
+    if (b.via === "card" && CS && b.recId) {
+      const r = CS.recurring.find(function (x) { return x.id === b.recId; });
+      if (r) { if (r.active !== false) { r.active = false; dropFuture(r, false); } delete r.billId; stampO(r); touched = true; }
+    }
+    BS.bills = BS.bills.filter(function (x) { return x.id !== b.id; });
+    persist(true);
+    if (touched) cardsPersist();
+    closeSheet(); render(); toast("Deleted");
+  }
+
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const act = b.getAttribute("data-act"), id = b.getAttribute("data-id");
+    switch (act) {
+      case "add": openBill(null); break;
+      case "edit": openBill(id); break;
+      case "closesheet": closeSheet(); break;
+      case "via": sheet.via = id; $("bVia").innerHTML = viaChips(); $("bCardBox").innerHTML = cardSelect(); break;
+      case "save": saveBill(); break;
+      case "del": deleteBill(); break;
+      case "prev": ui.P = periodOf(addDaysIso(ui.P.start, -1)); render(); break;
+      case "next": ui.P = periodOf(addDaysIso(ui.P.end, 1)); render(); break;
+      case "today": ui.P = periodOf(todayIso()); render(); break;
+    }
+  });
+
+  // ---------- lock, startup, updates ----------
+  function simpleHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) { h = ((h << 5) + h) + s.charCodeAt(i); h |= 0; } return h; }
+  const PASS_HASH = simpleHash("031171");
+  function unlock() {
+    const input = $("lockInput"), err = $("lockErr");
+    if (simpleHash(input.value) === PASS_HASH) { sessionStorage.setItem("ctUnlocked", "1"); revealApp(); }
+    else { err.textContent = "Wrong passcode. Try again."; input.value = ""; input.focus(); }
+  }
+  let started = false;
+  async function refreshAll() {
+    const a = await loadCloudBills(), c = await loadCloudCards();
+    let m = false;
+    try { m = migrateAnytime(); } catch (e) { console.warn("[bills] migration failed", e); }
+    if (a || c || m) { if (!sheet) render(); }
+    if (m) toast("Anytime Fitness moved into Bills");
+  }
+  function revealApp() {
+    $("lock").style.display = "none";
+    document.body.classList.remove("locked");
+    $("app").classList.remove("hidden");
+    if (started) return; started = true;
+    loadLocal(); loadCardsLocal(); render();
+    refreshAll();
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refreshAll(); });
+    window.addEventListener("focus", refreshAll);
+  }
+
+  const APP_VERSION = 201;
+  function setFooterVersion() { const fv = $("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
+  // Manual update only: shows a banner, never auto-reloads.
+  async function checkForUpdate() {
+    setFooterVersion();
+    try {
+      const res = await fetch("version.json?ts=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      const j = await res.json();
+      if (!(j && typeof j.version === "number" && j.version > APP_VERSION)) return;
+      showUpdateBanner(j.version);
+    } catch (e) {}
+  }
+  function showUpdateBanner(ver) {
+    if ($("updateBanner")) return;
+    const bar = document.createElement("div");
+    bar.id = "updateBanner";
+    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:600;background:#8f8cf5;color:#0f0f1a;font-size:13px;font-weight:700;text-align:center;padding:10px 14px;cursor:pointer;box-shadow:0 -2px 10px rgba(0,0,0,.4)";
+    bar.textContent = "Update available (v" + ver + ") \u2014 tap to refresh";
+    bar.onclick = async function () {
+      bar.textContent = "Updating\u2026";
+      if (window.caches && caches.keys) { try { const ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) {} }
+      const u = new URL(location.href); u.searchParams.set("v", String(ver) + "." + Date.now()); location.replace(u.toString());
+    };
+    document.body.appendChild(bar);
+  }
+
+  $("lockBtn").onclick = unlock;
+  $("lockInput").addEventListener("keydown", function (e) { if (e.key === "Enter") unlock(); });
+  if (sessionStorage.getItem("ctUnlocked") === "1") revealApp(); else $("lockInput").focus();
+  checkForUpdate();
+  setInterval(checkForUpdate, 60000);
+})();
+</script>
+<script src="shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<link rel="manifest" href="manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="Net Worth" />
+<title>Net Worth</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #0b0c10; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #f2f2f7; max-width: 720px; margin: 0 auto; padding: 14px 12px calc(40px + env(safe-area-inset-bottom)); line-height: 1.4; overflow-x: hidden; }
+  body.locked, body.shopen { overflow: hidden; }
+  #app.hidden { display: none; }
+
+  #lock { position: fixed; inset: 0; background: #0b0c10; z-index: 500; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  #lock .lock-card { background: #1b1d26; border: 1px solid #2e313d; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; text-align: center; }
+  #lock .lk-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  #lock .lk-sub { color: #a9aebd; font-size: 13px; margin-bottom: 20px; }
+  #lock input { width: 100%; background: #12141b; border: 1px solid #3a3e4d; color: #f2f2f7; border-radius: 12px; padding: 13px 14px; font-size: 20px; text-align: center; letter-spacing: 6px; }
+  #lock input:focus { outline: none; border-color: #8f8cf5; }
+  #lock button { width: 100%; background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 14px; }
+  #lock .lk-err { color: #ff9a9a; font-size: 13px; margin-top: 12px; min-height: 16px; }
+
+  .topbar { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; padding-left: 52px; min-height: 44px; }
+  .topbar .ttl { font-size: 16px; font-weight: 800; letter-spacing: .4px; flex: 1; min-width: 0; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn { background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 10px; padding: 11px 14px; font-size: 15px; font-weight: 800; }
+  .btn.sec { background: #2a2d3c; color: #f2f2f7; border: 1px solid #3a3e4d; font-weight: 700; }
+  .btn.dng { background: #3a2327; color: #ffb4b4; border: 1px solid #6b3a40; font-weight: 700; }
+  .btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
+  .x { background: transparent; border: 1px solid #3a3e4d; color: #c9ccd8; border-radius: 8px; width: 36px; height: 36px; font-size: 16px; flex: none; }
+
+  .card { background: #1b1d26; border: 1px solid #2e313d; border-left: 4px solid #8f8cf5; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #cfcffb; text-transform: uppercase; display: flex; gap: 8px; align-items: center; }
+  .card h2 .sp { flex: 1; }
+  .big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .hint { color: #a9aebd; font-size: 12px; margin: 4px 0 0; }
+  .empty { color: #a9aebd; font-size: 14px; text-align: center; padding: 14px 8px; }
+  .up { color: #34d399; }
+  .down { color: #ff8a8a; }
+  .flat { color: #a9aebd; }
+
+  .nrow { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #2a2d38; }
+  .nrow:first-of-type { border-top: none; }
+  .nrow.tap { cursor: pointer; }
+  .nrow .l { flex: 1; min-width: 0; }
+  .nrow .m { font-weight: 600; overflow-wrap: anywhere; }
+  .nrow .d { font-size: 12px; color: #a9aebd; overflow-wrap: anywhere; }
+  .nrow .a { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .tot { display: flex; gap: 10px; padding-top: 8px; margin-top: 4px; border-top: 1px solid #3a3e4d; font-weight: 800; }
+  .tot span:first-child { flex: 1; }
+  .tot span:last-child { font-variant-numeric: tabular-nums; }
+  .eq { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  input[type=text], select { background: #12141b; color: #f2f2f7; border: 1px solid #3a3e4d; border-radius: 8px; padding: 10px; font-size: 16px; min-width: 0; font-family: inherit; width: 100%; }
+  input:focus, select:focus { outline: none; border-color: #8f8cf5; }
+  label.fl { display: block; font-size: 12px; color: #a9aebd; margin: 12px 0 3px; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .acts .btn { flex: 1 1 110px; }
+  .ferr { color: #ff9a9a; font-size: 12px; margin-top: 6px; min-height: 14px; }
+
+  #sheet { position: fixed; inset: 0; z-index: 400; display: none; }
+  #sheet.on { display: block; }
+  #sheet .sh-back { position: absolute; inset: 0; background: rgba(0,0,0,.65); }
+  #sheet .sh-box { position: absolute; left: 0; right: 0; bottom: 0; max-width: 720px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: #1b1d26; border: 1px solid #2e313d; border-radius: 18px 18px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); }
+  #sheet h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  #sheet h3 span { flex: 1; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 700; max-width: 520px; margin: 0 auto; background: #2a2d3c; color: #f2f2f7; border: 1px solid #5b5f78; border-radius: 12px; padding: 10px 12px; font-size: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .foot { text-align: center; color: #8d92a3; font-size: 11px; margin-top: 18px; }
+</style>
+</head>
+<body class="locked">
+
+<div id="lock">
+  <div class="lock-card">
+    <div class="lk-title">Net Worth</div>
+    <div class="lk-sub">Enter passcode to view</div>
+    <input id="lockInput" type="password" inputmode="numeric" maxlength="12" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="off" />
+    <button id="lockBtn">Unlock</button>
+    <div class="lk-err" id="lockErr"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="ttl">NET WORTH</div>
+  </div>
+  <div id="main"></div>
+  <div class="foot">Net Worth &bull; <span id="footVer"></span></div>
+  <div id="sheet"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const LS = "networthV1";
+  const DB_URL = "https://crypto-tracker-bfefb-default-rtdb.asia-southeast1.firebasedatabase.app";
+  const CLIENT_ID = Math.random().toString(36).slice(2) + Date.now();
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const $ = function (id) { return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function num(v) { const n = Number(v); return isNaN(n) ? 0 : n; }
+  function r2(n) { return Math.round(num(n) * 100) / 100; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function escH(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function peso(n) { return (num(n) < 0 ? "-" : "") + "\u20B1" + Math.abs(num(n)).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function toast(msg) {
+    let t = $("toast"); if (t) t.remove();
+    t = document.createElement("div"); t.id = "toast"; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 3500);
+  }
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function monthNow() { const n = new Date(); return n.getFullYear() + "-" + p2(n.getMonth() + 1); }
+  function monthLabel(k) { return MONTHS[parseInt(k.slice(5, 7), 10) - 1] + " " + k.slice(0, 4); }
+
+  // ---------- own state ----------
+  let NS = null, saveTimer = null, sheet = null, cloudNwOk = false;
+  const SRC = { wf: null, crypto: null, debt: null, cards: null };
+
+  function fresh() { return { v: 1, u: 0, lines: [], snaps: [] }; }
+  function sanitize(s) {
+    if (!s || typeof s !== "object") s = fresh();
+    s.v = 1; s.u = num(s.u);
+    s.lines = (Array.isArray(s.lines) ? s.lines : []).filter(function (l) { return l && typeof l === "object" && l.id; });
+    s.lines.forEach(function (l) { l.name = String(l.name || "Asset"); l.amount = r2(l.amount); });
+    const seen = {};
+    s.snaps = (Array.isArray(s.snaps) ? s.snaps : []).filter(function (x) {
+      if (!x || typeof x !== "object" || !/^\d{4}-\d{2}$/.test(String(x.month || "")) || seen[x.month]) return false;
+      seen[x.month] = 1; return true;
+    });
+    s.snaps.forEach(function (x) { x.assets = r2(x.assets); x.liab = r2(x.liab); x.net = r2(x.net); x.at = num(x.at); });
+    s.snaps.sort(function (a, b) { return a.month < b.month ? -1 : a.month > b.month ? 1 : 0; });
+    return s;
+  }
+  function cloudSave() {
+    const payload = JSON.stringify({ stateJson: JSON.stringify(NS), updatedAt: NS.u, client: CLIENT_ID });
+    return fetch(DB_URL + "/networth/state.json", { method: "PUT", body: payload, keepalive: payload.length < 60000 }).catch(function (e) { console.warn("[networth] cloud save failed", e); });
+  }
+  function persist() {
+    NS.u = Date.now();
+    try { localStorage.setItem(LS, JSON.stringify(NS)); } catch (e) {}
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { saveTimer = null; cloudSave(); }, 600);
+  }
+  function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; cloudSave(); } }
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+
+  function loadLocal() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {}
+    NS = sanitize(s);
+  }
+  async function loadCloudNw() {
+    try {
+      const res = await fetch(DB_URL + "/networth/state.json?ts=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return false;
+      const remote = await res.json();
+      cloudNwOk = true;
+      if (remote && typeof remote.stateJson === "string") {
+        const s = JSON.parse(remote.stateJson);
+        if (s && typeof s === "object" && num(remote.updatedAt) > num(NS.u)) {
+          NS = sanitize(s); try { localStorage.setItem(LS, JSON.stringify(NS)); } catch (e) {}
+          return true;
+        }
+      }
+      if (NS.u && !remote) cloudSave();
+    } catch (e) {}
+    return false;
+  }
+
+  // ---------- read-only sources ----------
+  function readLocal(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } }
+  // Local first; cloud replaces it when newer (or when local has no timestamp), like home.html. Never written back.
+  async function pullSource(name, lsKey, path, tsOf) {
+    let st = readLocal(lsKey), got = false;
+    try {
+      const res = await fetch(DB_URL + "/" + path + "/state.json?ts=" + Date.now(), { cache: "no-store" });
+      if (res.ok) {
+        const remote = await res.json();
+        if (remote && typeof remote.stateJson === "string") {
+          const s = JSON.parse(remote.stateJson);
+          if (s && typeof s === "object" && (!st || !tsOf(st) || num(remote.updatedAt) > tsOf(st))) { st = s; got = true; }
+        }
+      }
+    } catch (e) {}
+    SRC[name] = st;
+    return got;
+  }
+  function loadSourcesLocal() {
+    SRC.wf = readLocal("windfallV1"); SRC.crypto = readLocal("cryptoTrackerState");
+    SRC.debt = readLocal("debtTrackerV3"); SRC.cards = readLocal("cardTrackerV1");
+  }
+  function loadSourcesCloud() {
+    return Promise.all([
+      pullSource("wf", "windfallV1", "windfall", function (s) { return num(s.u); }),
+      pullSource("crypto", "cryptoTrackerState", "tracker", function () { return 0; }),
+      pullSource("debt", "debtTrackerV3", "debt", function () { return 0; }),
+      pullSource("cards", "cardTrackerV1", "cards", function (s) { return num(s.u); })
+    ]);
+  }
+
+  // Remaining of one Debt Tracker item for the current month (same rules as debt.html remainingOf).
+  function debtRemaining(d, key) {
+    if (!d || d.cardLink || d.cardHide) return 0;
+    const amount = num(d.amount), terms = Math.max(1, Math.round(num(d.terms)) || 1);
+    const multi = !!d.recurring || terms > 1;
+    const paidTermsN = Object.keys(d.paidTerms || {}).filter(function (k) { return d.paidTerms[k]; }).length;
+    const part = multi ? num((d.paidAmt || {})[key]) : num(d.paidOnce);
+    const checked = multi ? !!(d.paidTerms && d.paidTerms[key]) : !!d.paid;
+    if (Array.isArray(d.plan) && d.plan.length) return d.plan.reduce(function (s, p) { return s + (p.paid ? 0 : num(p.amount)); }, 0);
+    const perTerm = (terms > 1 && !d.recurring) ? amount / terms : amount;
+    if (d.recurring) return Math.max(0, perTerm - (checked ? perTerm : Math.min(perTerm, part)));
+    if (terms > 1) return Math.max(0, amount - paidTermsN * perTerm - (checked ? 0 : Math.min(perTerm, part)));
+    return Math.max(0, amount - (d.paid ? amount : Math.min(amount, part)));
+  }
+  function compute() {
+    const key = monthNow();
+    let windfall = 0, crypto = 0, debts = 0, cards = 0;
+    if (SRC.wf && Array.isArray(SRC.wf.goals)) SRC.wf.goals.forEach(function (g) { windfall += num(g && g.saved); });
+    const h = SRC.crypto && Array.isArray(SRC.crypto.history) ? SRC.crypto.history : null;
+    if (h && h.length) crypto = num(h[h.length - 1] && h[h.length - 1].value);
+    if (SRC.debt && Array.isArray(SRC.debt.debts)) SRC.debt.debts.forEach(function (d) { debts += debtRemaining(d, key); });
+    if (SRC.cards && SRC.cards.snap) cards = num(SRC.cards.snap.owed) / 100;
+    windfall = r2(windfall); crypto = r2(crypto); debts = r2(debts); cards = r2(cards);
+    let manual = 0; NS.lines.forEach(function (l) { manual += l.amount; });
+    manual = r2(manual);
+    const assets = r2(windfall + crypto + manual), liab = r2(debts + cards);
+    return { windfall: windfall, crypto: crypto, manual: manual, debts: debts, cards: cards, assets: assets, liab: liab, net: r2(assets - liab) };
+  }
+
+  // ---------- snapshots ----------
+  function snapOf(month) { return NS.snaps.find(function (x) { return x.month === month; }) || null; }
+  function prevSnap(month) {
+    let p = null;
+    NS.snaps.forEach(function (x) { if (x.month < month && (!p || x.month > p.month)) p = x; });
+    return p;
+  }
+  function writeSnap(c) {
+    const m = monthNow(), s = snapOf(m), rec = { month: m, assets: c.assets, liab: c.liab, net: c.net, at: Date.now() };
+    if (s) { s.assets = rec.assets; s.liab = rec.liab; s.net = rec.net; s.at = rec.at; } else NS.snaps.push(rec);
+    NS.snaps.sort(function (a, b) { return a.month < b.month ? -1 : a.month > b.month ? 1 : 0; });
+    persist();
+  }
+  let sourcesReady = false;
+  function autoSnap() {
+    if (!sourcesReady || !cloudNwOk || snapOf(monthNow())) return false;
+    writeSnap(compute());
+    return true;
+  }
+
+  // ---------- render ----------
+  function changeHtml(diff, prevLabel) {
+    const cls = diff > 0.004 ? "up" : diff < -0.004 ? "down" : "flat";
+    const arrow = diff > 0.004 ? "\u25B2 " : diff < -0.004 ? "\u25BC " : "";
+    return '<span class="' + cls + '">' + arrow + (diff > 0.004 ? "+" : "") + peso(diff) + '</span> vs ' + escH(prevLabel);
+  }
+  function render() {
+    const c = compute(), m = monthNow(), prev = prevSnap(m);
+    let h = '<div class="card"><h2>Net worth</h2><div class="big ' + (c.net < 0 ? "down" : "") + '">' + peso(c.net) + '</div>' +
+      '<div class="hint">' + (prev ? changeHtml(c.net - prev.net, monthLabel(prev.month)) : "No previous month snapshot yet.") + '</div></div>';
+
+    h += '<div class="card"><h2><span>Assets</span><span class="sp"></span><button type="button" class="btn sec sm" data-act="addline">+ Add</button></h2>' +
+      '<div class="nrow"><div class="l"><div class="m">Windfall savings</div><div class="d">Goals saved</div></div><div class="a">' + peso(c.windfall) + '</div></div>' +
+      '<div class="nrow"><div class="l"><div class="m">Crypto</div><div class="d">Latest portfolio value</div></div><div class="a">' + peso(c.crypto) + '</div></div>';
+    NS.lines.forEach(function (l) {
+      h += '<div class="nrow tap" data-act="editline" data-id="' + escH(l.id) + '"><div class="l"><div class="m">' + escH(l.name) + '</div><div class="d">Manual</div></div><div class="a">' + peso(l.amount) + '</div></div>';
+    });
+    h += '<div class="tot"><span>Total assets</span><span>' + peso(c.assets) + '</span></div></div>';
+
+    h += '<div class="card"><h2>Liabilities</h2>' +
+      '<div class="nrow"><div class="l"><div class="m">Debts</div><div class="d">Remaining in Debt Tracker</div></div><div class="a">' + peso(c.debts) + '</div></div>' +
+      '<div class="nrow"><div class="l"><div class="m">Credit cards</div><div class="d">Balance owed</div></div><div class="a">' + peso(c.cards) + '</div></div>' +
+      '<div class="tot"><span>Total liabilities</span><span>' + peso(c.liab) + '</span></div></div>';
+
+    const cur = snapOf(m);
+    h += '<div class="card"><h2><span>Snapshots</span><span class="sp"></span><button type="button" class="btn sm" data-act="savesnap">Save snapshot</button></h2>' +
+      '<div class="hint">' + (cur ? "This month saved " + peso(cur.net) + ". Save again to overwrite it." : "One snapshot per month. This month is not saved yet.") + '</div>';
+    const last = NS.snaps.slice(-6).reverse();
+    last.forEach(function (x) {
+      const p = prevSnap(x.month);
+      h += '<div class="nrow"><div class="l"><div class="m">' + escH(monthLabel(x.month)) + '</div><div class="d">' + (p ? changeHtml(x.net - p.net, monthLabel(p.month)) : "First snapshot") + '</div></div><div class="a">' + peso(x.net) + '</div></div>';
+    });
+    h += '</div>';
+    $("main").innerHTML = h;
+  }
+
+  // ---------- sheets ----------
+  function openSheet(html) {
+    const el = $("sheet");
+    el.innerHTML = '<div class="sh-back" data-act="closesheet"></div><div class="sh-box">' + html + '</div>';
+    el.classList.add("on"); document.body.classList.add("shopen");
+  }
+  function closeSheet() { sheet = null; const el = $("sheet"); el.classList.remove("on"); el.innerHTML = ""; document.body.classList.remove("shopen"); }
+  function openLine(id) {
+    const l = id ? NS.lines.find(function (x) { return x.id === id; }) : null;
+    if (id && !l) return;
+    sheet = { id: id || null };
+    openSheet('<h3><span>' + (l ? "Edit asset" : "Add asset") + '</span><button type="button" class="x" data-act="closesheet" aria-label="Close">&times;</button></h3>' +
+      '<label class="fl" for="nName">Name</label><input type="text" id="nName" maxlength="40" value="' + escH(l ? l.name : "") + '" placeholder="e.g. Savings account" />' +
+      '<label class="fl" for="nAmt">Amount (&#8369;)</label><input type="text" id="nAmt" inputmode="decimal" value="' + (l ? l.amount : "") + '" placeholder="0" />' +
+      '<div class="ferr" id="nErr"></div>' +
+      '<div class="acts"><button type="button" class="btn" data-act="saveline">Save</button>' + (l ? '<button type="button" class="btn dng" data-act="delline">Delete</button>' : "") + '</div>');
+    $("nName").focus();
+  }
+  function saveLine() {
+    const name = $("nName").value.trim(), amt = num($("nAmt").value.replace(/,/g, ""));
+    if (!name) { $("nErr").textContent = "Enter a name."; return; }
+    if (!(amt >= 0)) { $("nErr").textContent = "Enter an amount."; return; }
+    if (sheet.id) { const l = NS.lines.find(function (x) { return x.id === sheet.id; }); if (l) { l.name = name; l.amount = r2(amt); } }
+    else NS.lines.push({ id: uid(), name: name, amount: r2(amt) });
+    persist(); closeSheet(); render();
+  }
+  function delLine() {
+    const l = NS.lines.find(function (x) { return x.id === sheet.id; }); if (!l) return;
+    if (!confirm('Delete "' + l.name + '"? Saved snapshots are not changed.')) return;
+    NS.lines = NS.lines.filter(function (x) { return x.id !== l.id; });
+    persist(); closeSheet(); render(); toast("Asset deleted");
+  }
+
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const act = b.getAttribute("data-act"), id = b.getAttribute("data-id");
+    switch (act) {
+      case "addline": openLine(null); break;
+      case "editline": openLine(id); break;
+      case "saveline": saveLine(); break;
+      case "delline": delLine(); break;
+      case "savesnap": writeSnap(compute()); render(); toast("Snapshot saved for " + monthLabel(monthNow())); break;
+      case "closesheet": closeSheet(); break;
+    }
+  });
+
+  // ---------- lock, startup, updates ----------
+  function simpleHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) { h = ((h << 5) + h) + s.charCodeAt(i); h |= 0; } return h; }
+  const PASS_HASH = simpleHash("031171");
+  function unlock() {
+    const input = $("lockInput"), err = $("lockErr");
+    if (simpleHash(input.value) === PASS_HASH) { sessionStorage.setItem("ctUnlocked", "1"); revealApp(); }
+    else { err.textContent = "Wrong passcode. Try again."; input.value = ""; input.focus(); }
+  }
+  let started = false;
+  async function refreshAll() {
+    if (saveTimer) return;
+    const r = await Promise.all([loadCloudNw(), loadSourcesCloud()]);
+    sourcesReady = true;
+    autoSnap();
+    if (!sheet) render();
+  }
+  function revealApp() {
+    $("lock").style.display = "none";
+    document.body.classList.remove("locked");
+    $("app").classList.remove("hidden");
+    if (started) return; started = true;
+    loadLocal(); loadSourcesLocal(); render();
+    refreshAll();
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refreshAll(); });
+    window.addEventListener("focus", refreshAll);
+  }
+
+  const APP_VERSION = 201;
+  function setFooterVersion() { const fv = $("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
+  // Manual update only: shows a banner, never auto-reloads.
+  async function checkForUpdate() {
+    setFooterVersion();
+    try {
+      const res = await fetch("version.json?ts=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      const j = await res.json();
+      if (!(j && typeof j.version === "number" && j.version > APP_VERSION)) return;
+      showUpdateBanner(j.version);
+    } catch (e) {}
+  }
+  function showUpdateBanner(ver) {
+    if ($("updateBanner")) return;
+    const bar = document.createElement("div");
+    bar.id = "updateBanner";
+    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:600;background:#8f8cf5;color:#0f0f1a;font-size:13px;font-weight:700;text-align:center;padding:10px 14px;cursor:pointer;box-shadow:0 -2px 10px rgba(0,0,0,.4)";
+    bar.textContent = "Update available (v" + ver + ") \u2014 tap to refresh";
+    bar.onclick = async function () {
+      bar.textContent = "Updating\u2026";
+      if (window.caches && caches.keys) { try { const ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) {} }
+      const u = new URL(location.href); u.searchParams.set("v", String(ver) + "." + Date.now()); location.replace(u.toString());
+    };
+    document.body.appendChild(bar);
+  }
+
+  $("lockBtn").onclick = unlock;
+  $("lockInput").addEventListener("keydown", function (e) { if (e.key === "Enter") unlock(); });
+  if (sessionStorage.getItem("ctUnlocked") === "1") revealApp(); else $("lockInput").focus();
+  checkForUpdate();
+  setInterval(checkForUpdate, 60000);
+})();
+</script>
+<script src="shell.js"></script>
+</body>
+</html>

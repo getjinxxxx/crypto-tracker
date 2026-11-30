@@ -118,6 +118,10 @@
   .stm .r1 b { flex: 1; min-width: 0; }
   .stm .r2 { display: flex; justify-content: space-between; font-size: 13px; color: #dfe2ec; padding: 2px 0; gap: 8px; }
   .stm .r2 b { font-variant-numeric: tabular-nums; }
+  .ipg { margin: 6px 0 4px; }
+  .ipb { height: 8px; background: #2a2d38; border-radius: 6px; overflow: hidden; }
+  .ipb i { display: block; height: 100%; background: #35d07f; border-radius: 6px; }
+  .ipt { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #a9aebd; margin-top: 4px; }
   .stm .pm { font-size: 12px; color: #a9aebd; display: flex; align-items: center; gap: 8px; padding: 2px 0; }
   .stm .pm span { flex: 1; }
   .stm .pm .x { width: 26px; height: 26px; font-size: 12px; }
@@ -843,7 +847,10 @@ var CE = (function () {
     list.forEach(function (i) {
       const rows = CE.instSchedule(i), posted = rows.filter(function (r) { return r.date <= t; });
       const left = rows.length - posted.length, remaining = posted.length ? posted[posted.length - 1].balAfter : i.principal;
+      const pct = rows.length ? Math.round((posted.length / rows.length) * 100) : 0, MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const endD = rows.length ? rows[rows.length - 1].date : "", endTxt = /^\d{4}-\d{2}/.test(endD) ? MN[+endD.slice(5, 7) - 1] + " " + endD.slice(0, 4) : "";
       h += "<div class='stm'><div class='r1'><b>" + escH(i.title) + "</b><button class='x' data-act='delinst' data-id='" + escH(i.id) + "'>\u2715</button></div>" +
+        "<div class='ipg'><div class='ipb'><i style='width:" + pct + "%'></i></div><div class='ipt'><span>" + posted.length + "/" + rows.length + " paid</span><span>" + fmt(CE.instPmt(i)) + "/mo" + (endTxt ? " \u00b7 ends " + endTxt : "") + "</span></div></div>" +
         "<div class='r2'><span>Monthly</span><b>" + fmt(CE.instPmt(i)) + "</b></div>" +
         "<div class='r2'><span>Months left</span><b>" + left + " of " + rows.length + "</b></div>" +
         "<div class='r2'><span>Remaining balance</span><b>" + fmt(remaining) + "</b></div></div>";
@@ -984,6 +991,7 @@ var CE = (function () {
       "<label class='ck'><input id='exRef' type='checkbox'" + (t && t.amt < 0 ? " checked" : "") + "> Refund (credit)</label>" +
       "<label class='fl' for='exNotes'>Notes</label><input id='exNotes' type='text' value='" + (t ? escH(t.notes || "") : "") + "'></div>" +
       "<div class='acts'><button class='btn' id='exSave' data-act='savetx'>" + (t ? "Save" : "\uFF0B Save") + "</button>" + (t ? "<button class='btn dng' data-act='deltx'>Delete</button>" : "") + "</div>" +
+      (t && rt && rt.billId ? "<div class='hint'>Managed in Bills. Change its amount, day or card there.</div>" : "") +
       (t && rt ? "<div class='acts'><button class='btn sec sm' data-act='skiptx'>" + (t.skipped ? "Unskip this one" : "Skip this one") + "</button><button class='btn sec sm' data-act='stopfrom'>Stop recurring from here</button></div>" : ""));
     setTimeout(function () { const a = $("exName"); if (a && !t) a.focus(); }, 60);
   }
@@ -1462,7 +1470,7 @@ var CE = (function () {
     window.addEventListener("focus", refreshAll);
   }
 
-  const APP_VERSION = 200;
+  const APP_VERSION = 201;
   function setFooterVersion() { const fv = $("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   // Manual update only: shows a banner, never auto-reloads.
   async function checkForUpdate() {

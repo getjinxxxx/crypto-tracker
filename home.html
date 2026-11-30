@@ -194,6 +194,7 @@
         <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
           <button id="eyeBtn" style="display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600;cursor:pointer;">Show amounts</button>
         </div>
+        <div class="stats" id="payPlan"></div>
         <div class="stats" id="stats"></div>
 
         <div class="grid2">
@@ -247,7 +248,7 @@
   }
 
   // ---------- Version / update chip (dashboard right side; no bottom banner) ----------
-  const APP_VERSION = 191;
+  const APP_VERSION = 201;
   function setVersionChipIdle() {
     const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION;
     const chip = document.getElementById("versionChip");
@@ -290,7 +291,7 @@
     appId: "1:901782471631:web:5c7ec398e607b1777548ba"
   };
   let fbDb = null;
-  const DASH = { crypto: null, debt: null, receivables: null, salary: null, kanban: null, cards: null };
+  const DASH = { crypto: null, debt: null, receivables: null, salary: null, kanban: null, cards: null, bills: null, budget: null, networth: null };
 
   function fbInit() {
     try {
@@ -303,6 +304,9 @@
       watch("salary/state", "salary");
       watch("kanban/state", "kanban");
       watch("cards/state", "cards");
+      watch("bills/state", "bills");
+      watch("budget/state", "budget");
+      watch("networth/state", "networth");
     } catch (e) { fbDb = null; }
   }
   function watch(path, key) {
@@ -386,13 +390,50 @@
   // Current cutoff = pay period containing today: 29th..13th = "13th", 14th..28th = "28th".
   // Take-home: Salary module entry for the SAME month (period "YYYY-MM") and cutoff ("1st" = 13th, "2nd" = 28th),
   // i.e. the exact net pay Salary shows for it; no entry -> manual value saved on the debt page.
+  // Bills & Subscriptions (billsV1): newer of the cloud copy and this device's copy.
+  function ladBillsState() {
+    const a = DASH.bills, b = localState("billsV1");
+    const ok = s => s && Array.isArray(s.bills);
+    if (ok(a) && ok(b)) return num(b.u) > num(a.u) ? b : a;
+    return ok(a) ? a : (ok(b) ? b : null);
+  }
+  // Bills of one kind ("manual" | "salary") dated inside [start, end]: [{ b, key, date }]. Same rule as bills.html.
+  function ladBillItems(via, start, end) {
+    const out = [], bs = ladBillsState();
+    if (!bs) return out;
+    const iso = (y, m, d) => { const t = new Date(y, m, d); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
+    let t = parseInt(start.slice(0, 4), 10) * 12 + parseInt(start.slice(5, 7), 10) - 1;
+    const tEnd = parseInt(end.slice(0, 4), 10) * 12 + parseInt(end.slice(5, 7), 10) - 1;
+    for (; t <= tEnd; t++) {
+      const y = Math.floor(t / 12), m0 = t % 12, key = y + "-" + String(m0 + 1).padStart(2, "0"), D = new Date(y, m0 + 1, 0).getDate();
+      bs.bills.forEach(b => {
+        if (!b || b.active === false || (b.via || "manual") !== via) return;
+        const sm = /^\d{4}-\d{2}$/.test(String(b.startMonth || "")) ? b.startMonth : "0000-00";
+        if (key < sm) return;
+        const mo = Math.max(0, Math.round(num(b.months)));
+        if (mo > 0 && (y * 12 + m0) >= (parseInt(sm.slice(0, 4), 10) * 12 + parseInt(sm.slice(5, 7), 10) - 1 + mo)) return;
+        const dd = Math.min(31, Math.max(1, Math.round(num(b.dueDay)) || 1));
+        const date = iso(y, m0, Math.min(dd, D));
+        if (date >= start && date <= end && num(b.amount) > 0) out.push({ b: b, key: key, date: date });
+      });
+    }
+    return out;
+  }
+  function ladBillSum(via, key, cut) {
+    const P = ladPeriod(key, cut);
+    return ladBillItems(via, P.start, P.end).reduce((s, x) => s + num(x.b.amount), 0);
+  }
+  // A salary entry that has billDed is already net of salary-deduct bills; otherwise they are subtracted here.
   function ladPick(hist, manual, cut, key) {
     let best = null;
     (Array.isArray(hist) ? hist : []).forEach(h => {
       if (h && h.cutoff === cut && h.period === key && num(h.net) > 0 && (!best || num(h.savedAt) >= num(best.savedAt))) best = h;
     });
-    if (best) return { value: num(best.net), src: "salary" };
-    return { value: Math.max(0, num(String(manual == null ? "" : manual).replace(/[^0-9.]/g, ""))), src: "manual" };
+    if (best) {
+      const hasBD = typeof best.billDed === "number" && isFinite(best.billDed);
+      return { value: hasBD ? num(best.net) : Math.max(0.01, num(best.net) - ladBillSum("salary", key, cut)), src: "salary" };
+    }
+    return { value: Math.max(0, Math.max(0, num(String(manual == null ? "" : manual).replace(/[^0-9.]/g, ""))) - ladBillSum("salary", key, cut)), src: "manual" };
   }
   // Bills due inside the pay period of cutoff `cut` of month `key`: 29th..13th ("1st") or 14th..28th ("2nd"),
   // the same periods as the "Due this cutoff" card on the debt page.
@@ -446,6 +487,8 @@
         if (per > 0) total += per;
       });
     });
+    // Manual bills (Bills module). Card bills are inside the card statement, salary bills inside take-home.
+    ladBillItems("manual", start, end).forEach(x => { total += num(x.b.amount); });
     return total + cardStmtDue(start, end, false);
   }
   function ladCurrent() {
@@ -503,6 +546,106 @@
       '<path d="' + path + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
 
+  // ---------- Payday plan, Budget and Net worth summaries ----------
+  function ladNewer(remote, lsKey, okFn) {
+    const a = remote, b = localState(lsKey);
+    if (okFn(a) && okFn(b)) return num(b.u) > num(a.u) ? b : a;
+    return okFn(a) ? a : (okFn(b) ? b : null);
+  }
+  function budgetState() { return ladNewer(DASH.budget, "budgetV1", s => s && Array.isArray(s.cats)); }
+  function networthState() { return ladNewer(DASH.networth, "networthV1", s => s && Array.isArray(s.snaps)); }
+  function budgetLimit(bd) { return bd ? bd.cats.reduce((s, c) => s + Math.max(0, num(c && c.limit)), 0) : 0; }
+  function budgetSpent(bd, start, end) {
+    if (!bd) return 0;
+    const ids = {}; bd.cats.forEach(c => { if (c) ids[c.id] = 1; });
+    return (Array.isArray(bd.log) ? bd.log : []).reduce((s, e) => (e && ids[e.catId] && e.date >= start && e.date <= end) ? s + num(e.amt) : s, 0);
+  }
+  function peso2(n) { return (n < 0 ? "-" : "") + fmtPeso(Math.abs(n)); }
+  let PLAN_OPEN = {};
+  function togglePlan(k) { PLAN_OPEN[k] = !PLAN_OPEN[k]; renderDashboard(); }
+  function planFor(cur) {
+    const st = DASH.debt || localState("debtTrackerV3");
+    if (!st || !Array.isArray(st.debts)) return null;
+    const hist = (DASH.salary && Array.isArray(DASH.salary.history)) ? DASH.salary.history : localState("salaryHistoryV1");
+    const P = ladPeriod(cur.key, cur.cut);
+    const tk = ladPick(hist, st.takeHome, cur.cut, cur.key).value;
+    const manual = ladBillItems("manual", P.start, P.end);
+    const manualSum = manual.reduce((s, x) => s + num(x.b.amount), 0);
+    const dueAll = ladBills(st, cur.key, cur.cut);           // debts + manual bills + card statements
+    const cardsDue = cardStmtDue(P.start, P.end, false);
+    const debtsDue = Math.max(0, dueAll - manualSum - cardsDue);
+    const bd = budgetState(), budget = budgetLimit(bd);
+    return { key: cur.key + "|" + cur.cut, label: cur.cut === "1st" ? "13th" : "28th", P: P, tk: tk, debts: debtsDue, cards: cardsDue, manual: manual, manualSum: manualSum,
+      cardBills: ladBillItems("card", P.start, P.end), salBills: ladBillItems("salary", P.start, P.end), budget: budget, left: tk - (debtsDue + cardsDue) - manualSum - budget };
+  }
+  function renderPayPlan(shown) {
+    const el = document.getElementById("payPlan");
+    if (!el) return;
+    const c0 = ladCurrent();
+    const c1 = c0.cut === "1st" ? { cut: "2nd", key: c0.key } : (() => { const y = parseInt(c0.key.slice(0, 4), 10), m = parseInt(c0.key.slice(5, 7), 10) - 1; const t = new Date(y, m + 1, 1); return { cut: "1st", key: t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") }; })();
+    const dots = "\u2022\u2022\u2022\u2022\u2022\u2022";
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+    const $ = n => shown ? fmtPeso(n) : dots;
+    const row = (name, val, tag, neg) => '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;"><span style="min-width:0;overflow-wrap:anywhere;color:#c9ccd8;">' + esc(name) + (tag ? ' <span style="color:#a9aebd;font-size:11px;">' + esc(tag) + '</span>' : '') + '</span><span style="white-space:nowrap;color:#e8eaf2;">' + (neg ? "\u2212 " : "") + (val == null ? "" : $(val)) + '</span></div>';
+    let html = "";
+    [c0, c1].forEach((cur, i) => {
+      const p = planFor(cur);
+      if (!p) return;
+      const open = !!PLAN_OPEN[p.key], ok = p.left >= 0;
+      const col = ok ? "#34d399" : "#ff8a8a";
+      const status = ok ? "On track" : ("Short by " + (shown ? fmtPeso(-p.left) : dots));
+      let det = "";
+      if (open) {
+        det = '<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;">' +
+          row("Take-home", p.tk) + row("Debts due", p.debts, "", true) + row("Card statements due", p.cards, "", true) +
+          p.manual.map(x => row(x.b.name || "Bill", num(x.b.amount), "Manual \u00b7 " + x.date.slice(5), true)).join("") +
+          row("Budget (limits)", p.budget, "", true) +
+          '<div style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px;">' + row("Remaining", p.left < 0 ? -p.left : p.left, p.left < 0 ? "short" : "") + '</div>' +
+          ((p.cardBills.length || p.salBills.length) ? '<div style="margin-top:8px;font-size:11px;color:#a9aebd;">Already counted elsewhere</div>' +
+            p.cardBills.map(x => row(x.b.name || "Bill", num(x.b.amount), "In Cards \u00b7 " + x.date.slice(5))).join("") +
+            p.salBills.map(x => row(x.b.name || "Bill", num(x.b.amount), "In take-home \u00b7 " + x.date.slice(5))).join("") : "") +
+          '</div>';
+      }
+      html += '<div class="stat" data-plan="' + i + '">' +
+        '<div class="s-top" style="gap:8px;"><div class="s-label" style="color:#a9aebd;">Payday plan \u00b7 ' + (i === 0 ? "This" : "Next") + ' cutoff (' + p.label + ')</div>' +
+        '<button type="button" onclick="togglePlan(\'' + p.key + '\')" aria-expanded="' + open + '" style="background:transparent;border:1px solid #3a3e4d;color:#c9ccd8;border-radius:8px;min-width:30px;height:26px;font-size:12px;cursor:pointer;">' + (open ? "Hide" : "Details") + '</button></div>' +
+        '<div class="s-val" style="color:' + col + ';font-size:22px;">' + (shown ? (ok ? fmtPeso(p.left) : "-" + fmtPeso(-p.left)) : dots) + '</div>' +
+        '<div class="s-sub" style="color:' + col + ';font-weight:700;">' + status + '</div>' +
+        '<div class="s-sub" style="color:#a9aebd;">' + (shown ? (fmtPeso(p.tk) + " \u2212 " + fmtPeso(p.debts + p.cards) + " debts/cards \u2212 " + fmtPeso(p.manualSum) + " bills \u2212 " + fmtPeso(p.budget) + " budget") : "take-home \u2212 debts \u2212 bills \u2212 budget") + '</div>' +
+        det + '</div>';
+    });
+    el.innerHTML = html;
+    el.style.display = html ? "" : "none";
+  }
+  function summaryTiles(shown) {
+    const dots = "\u2022\u2022\u2022\u2022\u2022\u2022";
+    let html = "";
+    const bd = budgetState();
+    if (bd && bd.cats.length) {
+      const cur = ladCurrent(), P = ladPeriod(cur.key, cur.cut), lim = budgetLimit(bd), sp = budgetSpent(bd, P.start, P.end);
+      const over = sp > lim, pct = lim > 0 ? Math.min(100, Math.round(sp / lim * 100)) : 0;
+      html += '<div class="stat" id="budgetTile" onclick="location.href=\'budget.html\'" style="cursor:pointer;">' +
+        '<div class="s-top"><div class="s-label" style="color:#a9aebd;">Budget (' + (cur.cut === "1st" ? "13th" : "28th") + ' cutoff)</div></div>' +
+        '<div class="s-val" style="color:' + (over ? "#ff8a8a" : "#e8eaf2") + ';">' + (shown ? fmtPeso(sp) : dots) + '</div>' +
+        '<div class="s-sub" style="color:#a9aebd;">' + (shown ? ("of " + fmtPeso(lim) + " limit" + (over ? " \u00b7 over" : "")) : "spent vs limit") + '</div>' +
+        '<div style="height:6px;border-radius:4px;background:#2a2e3b;margin-top:8px;overflow:hidden;"><div style="height:100%;width:' + (shown ? pct : 0) + '%;background:' + (over ? "#ff6b6b" : "#ff7a1a") + ';"></div></div></div>';
+    }
+    const nw = networthState();
+    if (nw && nw.snaps.length) {
+      const sn = nw.snaps.filter(x => x && /^\d{4}-\d{2}$/.test(String(x.month))).sort((a, b) => a.month < b.month ? -1 : 1);
+      if (sn.length) {
+        const last = sn[sn.length - 1], prev = sn.length > 1 ? sn[sn.length - 2] : null;
+        const d = prev ? num(last.net) - num(prev.net) : null;
+        const dc = d == null ? "#a9aebd" : (d >= 0 ? "#34d399" : "#ff8a8a");
+        html += '<div class="stat" id="nwTile" onclick="location.href=\'networth.html\'" style="cursor:pointer;">' +
+          '<div class="s-top"><div class="s-label" style="color:#a9aebd;">Net worth (' + last.month + ')</div></div>' +
+          '<div class="s-val">' + (shown ? peso2(num(last.net)) : dots) + '</div>' +
+          '<div class="s-sub" style="color:' + dc + ';">' + (d == null ? "No earlier month yet" : (shown ? ((d >= 0 ? "\u25B2 " : "\u25BC ") + fmtPeso(Math.abs(d)) + " vs " + prev.month) : "change vs last month")) + '</div></div>';
+      }
+    }
+    return html;
+  }
+
   // ---------- Render dashboard ----------
   function renderDashboard() {
     const inv = cryptoInvested(), cval = cryptoValue(), debt = debtOutstanding(), recv = receivablesOutstanding(), sal = latestNet();
@@ -555,7 +698,9 @@
         '<div class="s-sub" style="color:#a9aebd;">' + (shown ? nx : "Tap to open Card Tracker") + '</div>' +
         sparkline(19, "#8f8cf5") + '</div>';
     }
+    html += summaryTiles(shown);
     document.getElementById("stats").innerHTML = html;
+    renderPayPlan(shown);
     const eye = document.getElementById("eyeBtn");
     if (eye) eye.textContent = (shown ? "Hide amounts" : "Show amounts");
 

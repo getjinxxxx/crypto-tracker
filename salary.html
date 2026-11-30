@@ -186,6 +186,8 @@
     background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
     border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 14px;
   }
+  select.period-sel { max-width: 100%; box-sizing: border-box; }
+  #taxMethodSel { width: 100%; min-width: 0; }
   select.period-sel:focus { outline: none; border-color: var(--gold); }
 
   .note { color: var(--muted); font-size: 11px; line-height: 1.6; margin-top: 2px; }
@@ -621,6 +623,72 @@
     return { priorTaxable, priorTaxPaid, countBefore };
   }
 
+  // ---------- Salary-deduct bills (billsV1 from bills.html; read-only here) ----------
+  // A bill is deducted on the cutoff whose pay period (29th..13th / 14th..28th, cutoff days from the
+  // debt page) contains its due date. Same occurrence rule as bills.html.
+  const BILLS_LS = "billsV1";
+  function escS(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function p2s(n) { return (n < 10 ? "0" : "") + n; }
+  function isoDs(y, m0, d) { const t = new Date(y, m0, d); return t.getFullYear() + "-" + p2s(t.getMonth() + 1) + "-" + p2s(t.getDate()); }
+  function dimS(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+  function cutDaysS() {
+    let a = 13, b = 28;
+    try { const j = JSON.parse(localStorage.getItem("debtCutoffDays") || "null"); if (j) { a = Math.round(Number(j.a)); b = Math.round(Number(j.b)); } } catch (e) {}
+    if (!(a >= 1 && a <= 28)) a = 13;
+    if (!(b === 0 || (b > a && b <= 31))) b = 28;
+    return { a: a, b: b };
+  }
+  function cutEndS(cd, y, m0) { const D = dimS(y, m0); return cd.b ? Math.min(cd.b, D) : D; }
+  function cutPeriodS(period, cutoff) {
+    const y = parseInt(period.slice(0, 4), 10), m0 = parseInt(period.slice(5, 7), 10) - 1, cd = cutDaysS();
+    const c2 = cutEndS(cd, y, m0);
+    if (cutoff === "1st") {
+      const pm = new Date(y, m0 - 1, 1), py = pm.getFullYear(), pmo = pm.getMonth(), pc2 = cutEndS(cd, py, pmo);
+      return { start: pc2 >= dimS(py, pmo) ? isoDs(y, m0, 1) : isoDs(py, pmo, pc2 + 1), end: isoDs(y, m0, cd.a) };
+    }
+    return { start: isoDs(y, m0, cd.a + 1), end: isoDs(y, m0, c2) };
+  }
+  function loadBillsS() {
+    try { const s = JSON.parse(localStorage.getItem(BILLS_LS) || "null"); return s && Array.isArray(s.bills) ? s : null; } catch (e) { return null; }
+  }
+  function salaryBillsFor(period, cutoff) {
+    const out = [], bs = loadBillsS();
+    if (!bs || !/^\d{4}-\d{2}$/.test(String(period || ""))) return out;
+    const P = cutPeriodS(period, cutoff);
+    let t = parseInt(P.start.slice(0, 4), 10) * 12 + parseInt(P.start.slice(5, 7), 10) - 1;
+    const tEnd = parseInt(P.end.slice(0, 4), 10) * 12 + parseInt(P.end.slice(5, 7), 10) - 1;
+    for (; t <= tEnd; t++) {
+      const y = Math.floor(t / 12), m0 = t % 12, key = y + "-" + p2s(m0 + 1);
+      bs.bills.forEach(b => {
+        if (!b || b.active === false || b.via !== "salary") return;
+        const sm = /^\d{4}-\d{2}$/.test(String(b.startMonth || "")) ? b.startMonth : "0000-00";
+        if (key < sm) return;
+        const mo = Math.max(0, Math.round(num(b.months)));
+        if (mo > 0) { const e = parseInt(sm.slice(0, 4), 10) * 12 + parseInt(sm.slice(5, 7), 10) - 1 + mo; if (y * 12 + m0 >= e) return; }
+        const dd = Math.min(31, Math.max(1, Math.round(num(b.dueDay)) || 1));
+        const date = isoDs(y, m0, Math.min(dd, dimS(y, m0)));
+        const amt = Math.round(num(b.amount) * 100) / 100;
+        if (date >= P.start && date <= P.end && amt > 0) out.push({ name: String(b.name || "Bill"), amount: amt });
+      });
+    }
+    return out;
+  }
+  // One REST read: adopt a newer bills state from the cloud (never writes it back).
+  async function billsPullOnce() {
+    try {
+      const ctrl = ("AbortController" in window) ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+      const res = await fetch(FIREBASE_CONFIG.databaseURL.replace(/\/$/, "") + "/bills/state.json?ts=" + Date.now(), { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) return;
+      const j = await res.json();
+      const rs = j && j.stateJson ? JSON.parse(j.stateJson) : null;
+      if (!rs || !Array.isArray(rs.bills)) return;
+      const ls = loadBillsS();
+      if (!ls || num(rs.u) > num(ls.u)) { localStorage.setItem(BILLS_LS, JSON.stringify(rs)); recompute(); }
+    } catch (e) {}
+  }
+
   // ---------- Core computation ----------
   function compute() {
     const base = num(state.base);
@@ -690,14 +758,22 @@
     let otherDed = 0;
     state.otherDeduct.forEach(d => { otherDed += num(d.amount); });
 
-    const totalDeductions = mandatory + tax + otherDed;
+    // Salary-deduct bills (read-only, from Bills) whose due date falls in the selected cutoff's pay period.
+    let billItems = [], billDed = 0;
+    try {
+      const bp = document.getElementById("savePeriod"), bc = document.getElementById("saveCutoff");
+      billItems = salaryBillsFor(bp ? bp.value : "", bc ? bc.value : "1st");
+      billItems.forEach(b => { billDed += b.amount; });
+    } catch (e) { billItems = []; billDed = 0; }
+
+    const totalDeductions = mandatory + tax + otherDed + billDed;
     const netPay = grossEarnings - totalDeductions;
 
     return {
       base, monthly: monthlyFromBase(base), daily: dailyFromBase(base), hourly,
       otTotal, otBreakdown, deMinimis, extraTaxable, extraNonTax,
       grossEarnings, philhealth, sss, hdmf, mpf, mandatory,
-      netTaxable, tax, taxTable, taxCumulative, hasOverride, otherDed, totalDeductions, netPay
+      netTaxable, tax, taxTable, taxCumulative, hasOverride, otherDed, billItems, billDed, totalDeductions, netPay
     };
   }
 
@@ -897,6 +973,7 @@
       const a = num(d.amount);
       if (a > 0) { h += row(d.name || "Other deduction", "-" + peso(a), "deduct"); otherDedShown += a; }
     });
+    (r.billItems || []).forEach(b => { h += row("Bill: " + escS(b.name), "-" + peso(b.amount), "deduct", "from Bills"); });
     h += row("Withholding tax", "-" + peso(r.tax), "deduct");
     h += row("Total deductions", "-" + peso(r.totalDeductions), "total deduct");
 
@@ -1031,6 +1108,7 @@
       gross: r.grossEarnings,
       deductions: r.totalDeductions,
       net: r.netPay,
+      billDed: r.billDed,      // salary-deduct bills already subtracted from net
       taxable: r.netTaxable,   // needed by the cumulative tax method
       tax: r.tax,              // tax actually applied this cutoff
       savedAt: Date.now()
@@ -1270,6 +1348,7 @@
     recompute();
     renderHistory();
     renderChart();
+    billsPullOnce();
     if (!cloudReady) { cloudReady = true; cloudInit(); }
   }
 
@@ -1300,7 +1379,7 @@
   }
 
   // ---------- Auto-update ----------
-  const APP_VERSION = 144;
+  const APP_VERSION = 201;
   function setFooterVersion() { const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   // MANUAL update only — never auto-reloads (auto-reload caused an endless refresh loop).
   async function checkForUpdate() {

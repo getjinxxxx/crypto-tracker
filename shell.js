@@ -12,7 +12,7 @@
   window.__shellLoaded = true;
 
   var FILE = (location.pathname.split("/").pop() || "home.html").toLowerCase();
-  var APP_VERSION = 187; // keep in sync with version.json
+  var APP_VERSION = 201; // keep in sync with version.json
 
   var NAV = [
     { group: "Main" },
@@ -23,6 +23,9 @@
     { href: "salary.html", label: "Salary" },
     { href: "debt.html", label: "Debt Tracker" },
     { href: "cards.html", label: "Card Tracker" },
+    { href: "bills.html", label: "Bills" },
+    { href: "budget.html", label: "Budget" },
+    { href: "networth.html", label: "Net Worth" },
     { href: "receivables.html", label: "Receivables" },
     { href: "soa.html", label: "Statement of Account" },
     { href: "windfall.html", label: "Windfall Planner" },
