@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -170,6 +170,9 @@
         <a class="nav-item" href="salary.html" data-tool="salary">Salary</a>
         <a class="nav-item" href="debt.html" data-tool="debt">Debt Tracker</a>
         <a class="nav-item" href="cards.html" data-tool="cards">Card Tracker</a>
+        <a class="nav-item" href="bills.html" data-tool="bills">Bills</a>
+        <a class="nav-item" href="budget.html" data-tool="budget">Budget</a>
+        <a class="nav-item" href="networth.html" data-tool="networth">Net Worth</a>
         <a class="nav-item" href="receivables.html" data-tool="receivables">Receivables</a>
         <a class="nav-item" href="soa.html" data-tool="soa">Statement of Account</a>
         <a class="nav-item" href="windfall.html" data-tool="windfall">Windfall Planner</a>
@@ -208,6 +211,9 @@
             <div class="c-sub">Jump straight into a tool.</div>
             <a href="index.html">Crypto Tracker <span class="q-arrow">&rarr;</span></a>
             <a href="debt.html">Debt Tracker <span class="q-arrow">&rarr;</span></a>
+            <a href="bills.html">Bills <span class="q-arrow">&rarr;</span></a>
+            <a href="budget.html">Budget <span class="q-arrow">&rarr;</span></a>
+            <a href="networth.html">Net Worth <span class="q-arrow">&rarr;</span></a>
             <a href="itinerary.html">Itinerary <span class="q-arrow">&rarr;</span></a>
             <a href="kanban.html">Kanban <span class="q-arrow">&rarr;</span></a>
             <a href="fittrack.html">FitTrack AI <span class="q-arrow">&rarr;</span></a>
@@ -248,7 +254,7 @@
   }
 
   // ---------- Version / update chip (dashboard right side; no bottom banner) ----------
-  const APP_VERSION = 201;
+  const APP_VERSION = 202;
   function setVersionChipIdle() {
     const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION;
     const chip = document.getElementById("versionChip");
@@ -433,7 +439,17 @@
       const hasBD = typeof best.billDed === "number" && isFinite(best.billDed);
       return { value: hasBD ? num(best.net) : Math.max(0.01, num(best.net) - ladBillSum("salary", key, cut)), src: "salary" };
     }
-    return { value: Math.max(0, Math.max(0, num(String(manual == null ? "" : manual).replace(/[^0-9.]/g, ""))) - ladBillSum("salary", key, cut)), src: "manual" };
+    const m = Math.max(0, num(String(manual == null ? "" : manual).replace(/[^0-9.]/g, "")));
+    if (m > 0) return { value: Math.max(0, m - ladBillSum("salary", key, cut)), src: "manual" };
+    // No entry for this period and no manual amount: estimate from the latest saved entry (same as the "Last take-home" tile).
+    const ladRank = h => String(h.period || "") + (h.cutoff === "2nd" ? "1" : "0");
+    let last = null;
+    (Array.isArray(hist) ? hist : []).forEach(h => {
+      if (h && (h.cutoff === "1st" || h.cutoff === "2nd") && num(h.net) > 0 && (!last || ladRank(h) > ladRank(last) || (ladRank(h) === ladRank(last) && num(h.savedAt) >= num(last.savedAt)))) last = h;
+    });
+    if (!last) return { value: 0, src: "manual" };
+    const lb = typeof last.billDed === "number" && isFinite(last.billDed);
+    return { value: Math.max(0, lb ? num(last.net) : num(last.net) - ladBillSum("salary", key, cut)), src: "estimate" };
   }
   // Bills due inside the pay period of cutoff `cut` of month `key`: 29th..13th ("1st") or 14th..28th ("2nd"),
   // the same periods as the "Due this cutoff" card on the debt page.

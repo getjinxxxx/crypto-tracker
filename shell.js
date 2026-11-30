@@ -1,4 +1,4 @@
-/* shell.js — shared app chrome for every page.
+﻿/* shell.js — shared app chrome for every page.
  * 1) Loads theme.css (soft dark makeover) and injects shell chrome styles.
  * 2) Injects a floating menu button + slide-out sidebar drawer with nav to all tools.
  * 3) Hosts the "Update available" action inside the drawer (no fixed footer banner).
@@ -12,7 +12,7 @@
   window.__shellLoaded = true;
 
   var FILE = (location.pathname.split("/").pop() || "home.html").toLowerCase();
-  var APP_VERSION = 201; // keep in sync with version.json
+  var APP_VERSION = 202; // keep in sync with version.json
 
   var NAV = [
     { group: "Main" },
