@@ -1,0 +1,16 @@
+name = "fittrack-push"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushJob"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+# SQLite-backed Durable Objects (free plan)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushJob", "Limiter"]

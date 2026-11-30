@@ -433,6 +433,9 @@
   .rnst.on { color: var(--neon); }
   .rnhelp { color: #c7c7cc; font-size: 12px; line-height: 1.45; margin-top: 8px; }
   .rnhelp ol { margin: 4px 0 0 18px; padding: 0; }
+  .rnhelp summary { color: var(--neon); font-weight: 800; cursor: pointer; min-height: 32px; }
+  .rnbx { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(57,230,57,.3); border-radius: 14px; background: rgba(0,0,0,.2); }
+  .rnbx .lbl { display: block; margin-top: 8px; }
   .msg.u { background: rgba(57,230,57,.14); border-color: rgba(57,230,57,.35); border-radius: 18px; }
   .msg.a { border-radius: 18px; }
   .foot { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; font-weight: 700; padding: 0 12px; }
@@ -555,7 +558,7 @@
   function geminiKey() { try { return (localStorage.getItem("ft_gemini_key") || "").trim() || DEFAULT_GEMINI_KEY; } catch (e) { return DEFAULT_GEMINI_KEY; } }
 
   // ---------- Auto-update (manual banner only; never auto-reload) ----------
-  const APP_VERSION = 198;
+  const APP_VERSION = 199;
   function setFooterVersion() { const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   async function checkForUpdate() {
     setFooterVersion();
@@ -1234,13 +1237,14 @@
     } catch (e) {}
   }
   ["touchend", "pointerup", "click", "keydown"].forEach((t) => document.addEventListener(t, () => { if (!audioCtx || audioCtx.state !== "running") unlockAudio(); }, { passive: true }));
-  function restDone(lateMs) {
+  function restDone(lateMs, pushed) {
     const n = state.notifications; if (!n.restAlerts) return;
     const f = $("#restFlash"); if (f) { f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
     if (n.restSound !== false) beep();
     toast("Rest over. Next set.");
     if (lateMs > 5000 && document.visibilityState === "visible") return; // user is back in the app long after the rest ended: no stale system alert
+    if (pushed) return; // the push server already delivers the system alert for this rest
     restNotify().then((ok) => { if (!ok) osNotify("Rest over. Next set."); });
   }
   // ---------- v198: system notification for rest end (Apple Watch mirrors iPhone notifications) + Watch workout reminder ----------
@@ -1274,7 +1278,104 @@
     const nx = nextSetLabel();
     return rnShow(nx ? "Rest done \u2014 next: " + nx : "Rest done \u2014 all sets logged", "Tap to return to FitTrack");
   }
-  function scheduleRestWake() { // fires when the rest ends even if the 1s tick is throttled; visibilitychange covers the rest
+  // ---------- v199: on-time rest alert. A = iOS Shortcuts timer (native Clock timer), B = Web Push server ----------
+  const RM_KEY = "ft_rest_method", PU_KEYS = { url: "ft_push_url", tok: "ft_push_token", key: "ft_push_vapid" }, PU_SUB = "ft_push_sub";
+  const RMETHODS = [["app", "In-app only"], ["shortcut", "iOS Shortcuts timer (A)"], ["push", "Push server (B)"], ["both", "Both A+B"]];
+  let scLast = 0, puMsgText = "";
+  function rmMethod() { const v = lsGet(RM_KEY); return RMETHODS.some((m) => m[0] === v) ? v : "app"; }
+  const rmShortcut = () => { const m = rmMethod(); return m === "shortcut" || m === "both"; };
+  const rmPush = () => { const m = rmMethod(); return m === "push" || m === "both"; };
+  // Shortcut input is the number of seconds. No x-success: an https URL would open Safari, not the Home Screen web app.
+  function shortcutUrl(sec) { return "shortcuts://x-callback-url/run-shortcut?name=" + encodeURIComponent("FitTrack Rest") + "&input=text&text=" + encodeURIComponent(String(Math.max(0, Math.round(sec)))); }
+  function runShortcut(sec, force) { // one app switch per call; calls within 1.5s are ignored unless forced
+    const now = Date.now(); if (!force && now - scLast < 1500) return false; scLast = now;
+    try { const a = document.createElement("a"); a.href = shortcutUrl(sec); a.style.display = "none"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 300); return true; } catch (e) { return false; }
+  }
+  function pushCfg() { let sub = null; try { sub = JSON.parse(lsGet(PU_SUB) || "null"); } catch (e) { sub = null; } return { url: (lsGet(PU_KEYS.url) || "").trim().replace(/\/+$/, ""), tok: (lsGet(PU_KEYS.tok) || "").trim(), vapid: (lsGet(PU_KEYS.key) || "").trim(), sub: sub }; }
+  function pushReady() { const c = pushCfg(); return !!(c.tok && c.sub && c.sub.endpoint && /^(https:\/\/|http:\/\/localhost)/i.test(c.url)); }
+  async function pushCall(path, body) {
+    const c = pushCfg(), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(c.url + path, { method: "POST", headers: { "Content-Type": "application/json", "X-FT-Token": c.tok }, body: JSON.stringify(body), signal: ctl.signal });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+      return j;
+    } finally { clearTimeout(to); }
+  }
+  function pushSubBody() { const s = pushCfg().sub; return { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }; }
+  function pushSync(r) { // serialised per rest: cancel the previous schedule, then schedule for r.end
+    r.chain = (r.chain || Promise.resolve()).then(async () => {
+      if (r.pid) { const old = r.pid; r.pid = null; try { await pushCall("/cancel", { id: old }); } catch (e) { /* server drops it by itself */ } }
+      if (r.dead || !pushReady() || r.end - Date.now() < 500 || r.end - Date.now() > 29 * 60000) return;
+      try {
+        const nx = nextSetLabel();
+        const j = await pushCall("/schedule", { subscription: pushSubBody(), fireAt: r.end, title: nx ? "Rest done \u2014 next: " + nx : "Rest done \u2014 all sets logged", body: "Tap to return to FitTrack", tag: "ft-rest" });
+        if (r.dead) { try { await pushCall("/cancel", { id: j.id }); } catch (e) {} } else r.pid = j.id;
+      } catch (e) { puMsg("Last schedule failed: " + e.message); }
+    });
+  }
+  function pushStop(r) {
+    if (!r) return; r.dead = true;
+    r.chain = (r.chain || Promise.resolve()).then(async () => { if (r.pid) { const id = r.pid; r.pid = null; try { await pushCall("/cancel", { id: id }); } catch (e) {} } });
+  }
+  function rmStart(r) { if (!state.notifications.restAlerts) return; if (rmShortcut()) runShortcut(Math.ceil((r.end - Date.now()) / 1000)); if (rmPush()) pushSync(r); }
+  function rmAdjust(r) { if (!state.notifications.restAlerts) return; if (rmShortcut()) runShortcut(Math.max(1, Math.ceil((r.end - Date.now()) / 1000))); if (rmPush()) pushSync(r); }
+  function b64uToBytes(s) { const b = atob((s + "=".repeat((4 - (s.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+  function puMsg(t) { puMsgText = t; const e = $("#puStat"); if (e) e.textContent = puStatus(); }
+  function puStatus() {
+    const c = pushCfg(), miss = [];
+    if (!/^(https:\/\/|http:\/\/localhost)/i.test(c.url)) miss.push("server URL"); if (!c.tok) miss.push("token"); if (!(c.sub && c.sub.endpoint)) miss.push("subscription");
+    return (miss.length ? "Not ready: missing " + miss.join(", ") + "." : "Ready: this device is subscribed.") + (puMsgText ? " " + puMsgText : "");
+  }
+  async function pushSubscribe() {
+    const c = pushCfg();
+    if (!c.vapid) { puMsg("Enter the VAPID public key first."); return; }
+    if (!("PushManager" in window) || !("serviceWorker" in navigator) || !("Notification" in window)) { puMsg("Push is not supported here. Open FitTrack from the Home Screen (iOS 16.4 or later)."); return; }
+    try {
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if (perm !== "granted") { puMsg("Notifications are not allowed."); return; }
+      registerSW();
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, rj) => setTimeout(() => rj(new Error("service worker not ready")), 8000))]);
+      const key = b64uToBytes(c.vapid);
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) { const cur = sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null; if (!cur || cur.length !== key.length || cur.some((v, i) => v !== key[i])) { await sub.unsubscribe(); sub = null; } }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      lsSet(PU_SUB, JSON.stringify(sub.toJSON()));
+      puMsgText = "Subscribed."; rnRender(); toast("Device subscribed.");
+    } catch (e) { puMsg("Subscribe failed: " + (e && e.message ? e.message : e)); }
+  }
+  async function pushTest() {
+    if (!pushReady()) { puMsg("Fill in URL, token and subscribe first."); return; }
+    try { const j = await pushCall("/schedule", { subscription: pushSubBody(), fireAt: Date.now() + 10000, title: "FitTrack test push", body: "Push works. You can lock the phone now.", tag: "ft-test" }); puMsg("Test push scheduled. Lock your iPhone and wait 10 seconds."); return j; }
+    catch (e) { puMsg("Test failed: " + e.message); }
+  }
+  function rmBlock() {
+    const m = rmMethod();
+    let h = '<div class="rnrow"><label class="lbl" for="rmSel">Rest alert method</label></div><div class="rnrow">' + '<select id="rmSel">' + RMETHODS.map((o) => '<option value="' + o[0] + '"' + (o[0] === m ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select></div>" +
+      '<div class="rnhelp">In-app only cannot fire while iOS has paused the app. The Shortcuts timer and the push server both alert with the screen locked.</div>';
+    if (m === "shortcut" || m === "both") {
+      h += '<div class="rnbx"><div class="rnst">iOS Shortcuts timer (A)</div><div class="rnrow"><button class="btn sec sm" data-act="sc-test">Test shortcut (10s)</button></div>' +
+        '<details class="rnhelp"><summary>Set up the "FitTrack Rest" shortcut</summary><ol>' +
+        '<li>Open the <b>Shortcuts</b> app, tap <b>+</b> (top right).</li>' +
+        '<li>Tap the name at the top, choose <b>Rename</b> and type exactly <b>FitTrack Rest</b>.</li>' +
+        '<li>Tap <b>Add Action</b>, search <b>Get Numbers from Input</b> and add it. Its input must read <b>Shortcut Input</b>.</li>' +
+        '<li>Add action <b>If</b>. Set it to <b>Numbers</b> &rarr; <b>is greater than</b> &rarr; <b>0</b>.</li>' +
+        '<li>Inside the If, add action <b>Start Timer</b> (Clock). Tap its duration, tap the <b>Numbers</b> variable, then change the unit to <b>sec</b>.</li>' +
+        '<li>Tap <b>Done</b>. Press <b>Test shortcut (10s)</b> above. Tap <b>Open</b> when iOS asks to open Shortcuts. The first run may ask permission: Allow.</li>' +
+        '<li>To return to FitTrack, tap the small <b>&lsaquo; FitTrack AI</b> link at the top left of the status bar, or swipe up and pick FitTrack. The rest timer in FitTrack keeps running.</li></ol>' +
+        'When the Clock timer ends, iPhone and Apple Watch alert with the Clock sound and haptics. Limits: the page cannot be reopened automatically by Shortcuts (an https link would open Safari, not the Home Screen app). &plusmn;15s starts a new Clock timer with the new remaining time; Shortcuts cannot stop the earlier one, so dismiss it when it rings. Skip does not cancel the Clock timer. Use Push server (B) if you need cancel.</details></div>';
+    }
+    if (m === "push" || m === "both") {
+      h += '<div class="rnbx"><div class="rnst">Push server (B)</div>' +
+        '<label class="lbl" for="puUrl">Push server URL</label><input type="text" id="puUrl" data-pu="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://fittrack-push.your-name.workers.dev" value="' + esc(lsGet(PU_KEYS.url) || "") + '" />' +
+        '<label class="lbl" for="puTok">Push token</label><input type="password" id="puTok" data-pu="tok" autocomplete="off" placeholder="FT_TOKEN" value="' + esc(lsGet(PU_KEYS.tok) || "") + '" />' +
+        '<label class="lbl" for="puKey">VAPID public key</label><input type="text" id="puKey" data-pu="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="public key (not secret)" value="' + esc(lsGet(PU_KEYS.key) || "") + '" />' +
+        '<div class="rnrow"><button class="btn sec sm" data-act="pu-sub">Subscribe this device</button><button class="btn sec sm" data-act="pu-test">Send test push (10s)</button></div>' +
+        '<div class="rnhelp" id="puStat" role="status">' + esc(puStatus()) + '</div>' +
+        '<div class="rnhelp">These three values stay on this device only and are never synced. Deploy the server first: see push-worker/README.md. Push works only from the Home Screen app on iOS 16.4 or later, with notifications allowed.</div></div>';
+    }
+    return h;
+  }  function scheduleRestWake() { // fires when the rest ends even if the 1s tick is throttled; visibilitychange covers the rest
     clearTimeout(restWake); if (!rest) return;
     restWake = setTimeout(() => { updateRestBar(); if (rest) scheduleRestWake(); }, Math.max(50, rest.end - Date.now() + 30));
   }
@@ -1293,9 +1394,10 @@
     if (st === "unsupported") h += '<div class="rnhelp">Add FitTrack to your Home Screen: Safari &rarr; Share &rarr; Add to Home Screen, then enable.</div>';
     else if (st === "blocked") h += '<div class="rnhelp">Notifications are blocked. On iPhone open Settings &rarr; Notifications &rarr; FitTrack AI (the Home Screen app), tap Allow Notifications, then reopen FitTrack and enable this.</div>';
     else h += '<div class="rnrow"><button class="btn sec sm" data-act="rn-toggle" role="switch" aria-checked="' + (st === "on") + '">' + (st === "on" ? "Turn off" : "Enable rest notifications") + "</button>" + (st === "on" ? '<button class="btn sec sm" data-act="rn-test">Send test</button>' : "") + "</div>";
+    h += rmBlock();
     h += '<div class="rnrow"><span class="rnst">Watch workout reminders: <span class="' + (wOn ? "rnst on" : "") + '">' + (wOn ? "On" : "Off") + '</span></span><button class="btn sec sm" data-act="wh-toggle" role="switch" aria-checked="' + wOn + '">' + (wOn ? "Turn off" : "Turn on") + "</button></div>" +
       '<div class="rnhelp"><b>Routine</b><ol><li>Start a Workout on your Apple Watch (Workout &rarr; Traditional Strength Training).</li><li>Log sets in FitTrack on your iPhone.</li><li>When rest ends, an alert appears on the Watch as a mirrored iPhone notification.</li><li>End the Watch workout and finish the session in FitTrack.</li></ol></div>' +
-      '<div class="rnhelp">Limits: the Watch mirrors iPhone notifications only while the iPhone is locked or not in use. iOS may pause the page in the background, so the alert can come late. There is no push server, so a notification cannot be guaranteed once FitTrack is fully closed. Keep FitTrack open (screen locked is fine) for the best result.</div>';
+      '<div class="rnhelp">Limits: the Watch mirrors iPhone notifications only while the iPhone is locked or not in use. iOS may pause the page in the background, so the alert can come late. With "In-app only" nothing can fire while iOS has paused the app. Choose a Shortcuts timer or a Push server above for alerts that arrive on time with the screen locked.</div>';
     return h;
   }
   function rnRender() { const b = $("#rnBox"); if (b) b.innerHTML = rnInner(); }
@@ -1871,12 +1973,12 @@
       save(); renderAll(true);
     }
   }
-  function startRest(sec) { unlockAudio(); rest = { end: Date.now() + sec * 1000, total: sec }; updateRestBar(); scheduleRestWake(); }
+  function startRest(sec) { unlockAudio(); pushStop(rest); rest = { end: Date.now() + sec * 1000, total: sec }; updateRestBar(); scheduleRestWake(); rmStart(rest); }
   function updateRestBar() {
     const b = $("#restBar"); if (!b) return;
     if (!rest) { b.classList.remove("on"); return; }
     const rem = Math.ceil((rest.end - Date.now()) / 1000);
-    if (rem <= 0) { const late = Date.now() - rest.end; rest = null; clearTimeout(restWake); b.classList.remove("on"); restDone(late); return; }
+    if (rem <= 0) { const late = Date.now() - rest.end, pushed = !!rest.pid && !rest.dead; rest = null; clearTimeout(restWake); b.classList.remove("on"); restDone(late, pushed); return; }
     b.classList.add("on"); $("#restTime").textContent = Math.floor(rem / 60) + ":" + pad2(rem % 60);
   }
   function tick() {
@@ -1896,7 +1998,7 @@
     s.exercises.forEach((e) => { e.completed = !e.skipped && e.sets.length > 0 && e.sets.every((x) => x.done); });
     const any = s.exercises.some((e) => !e.skipped && e.sets.some((x) => x.done));
     s.status = (!discard && any) ? "completed" : "abandoned";
-    rest = null; updateRestBar(); nav.workoutOpen = false; save();
+    pushStop(rest); rest = null; updateRestBar(); nav.workoutOpen = false; save();
     if (s.status === "completed") {
       computePRList().filter((r) => r.sessionId === s.id).forEach((r) => { if (state.notifications.milestones) fireOnce("pr_" + s.id + "_" + r.exId, "milestone", "New PR: " + r.name + " " + r.kg + " kg \u00d7 " + r.reps + " (est. 1RM " + r.e1rm + " kg)"); });
       if (state.notifications.milestones) checkStreak();
@@ -2337,14 +2439,17 @@
       case "wk-skip": { const e = wkEntry(el); e.skipped = !e.skipped; save(); renderAll(true); break; }
       case "wk-accept": { const e = wkEntry(el); e.suggestion.status = "accepted"; e.sets.forEach((x) => { if (!x.done) { x.kg = e.suggestion.kg; x.pk = false; } }); save(); renderAll(true); break; }
       case "wk-decline": { const e = wkEntry(el); e.suggestion.status = "declined"; save(); renderAll(true); break; }
-      case "rest-add": unlockAudio(); if (rest) { rest.end += 15000; updateRestBar(); scheduleRestWake(); } break;
-      case "rest-sub": unlockAudio(); if (rest) { rest.end -= 15000; updateRestBar(); scheduleRestWake(); } break;
+      case "rest-add": unlockAudio(); if (rest) { rest.end += 15000; updateRestBar(); scheduleRestWake(); rmAdjust(rest); } break;
+      case "rest-sub": unlockAudio(); if (rest) { const r = rest; r.end -= 15000; if (r.end <= Date.now()) pushStop(r); updateRestBar(); scheduleRestWake(); if (rest) rmAdjust(rest); } break;
       case "rn-toggle": rnToggle(); break;
+      case "sc-test": if (runShortcut(10, true)) toast("Opening Shortcuts (10s test)..."); break;
+      case "pu-sub": pushSubscribe(); break;
+      case "pu-test": pushTest(); break;
       case "rn-test": rnShow("Rest done \u2014 next: Test exercise set 1", "Test notification from FitTrack").then((ok) => toast(ok ? "Test sent. Lock your iPhone to see it on the Watch." : "Could not show a notification.")); break;
       case "wh-toggle": lsSet(WH_KEY, lsGet(WH_KEY) === "1" ? "0" : "1"); rnRender(); break;
       case "wh-never": lsSet(WH_KEY, "1"); whHide(); rnRender(); toast("Watch reminders off. Re-enable in Settings."); break;
       case "wh-close": whHide(); break;
-      case "rest-skip": rest = null; updateRestBar(); break;
+      case "rest-skip": pushStop(rest); rest = null; updateRestBar(); break;
       case "session-view": sessionDetail(d.id); break;
       case "session-del": if (confirm("Delete this workout record permanently?")) { state.sessions = state.sessions.filter((s) => s.id !== d.id); save(); closeModal(); renderAll(true); } break;
       // train
@@ -2419,7 +2524,7 @@
       case "set-delete-all": {
         if ($("#delConfirm").value.trim() !== "DELETE") { toast("Type DELETE to confirm."); break; }
         state = defaultState(); sanitizeState(); try { localStorage.removeItem(LS_PHOTOS); localStorage.removeItem(LS_DRAFT); } catch (e) {}
-        nav.ob = null; nav.editor = null; nav.workoutOpen = false; rest = null; save(); cloudSaveState(true); closeModal(); renderAll(); toast("All data deleted."); break;
+        nav.ob = null; nav.editor = null; nav.workoutOpen = false; pushStop(rest); rest = null; save(); cloudSaveState(true); closeModal(); renderAll(); toast("All data deleted."); break;
       }
     }
   }
@@ -2430,6 +2535,7 @@
   });
   document.addEventListener("input", (ev) => {
     const t = ev.target;
+    if (t.dataset && t.dataset.pu) { lsSet(PU_KEYS[t.dataset.pu], t.value.trim()); return; } // v199: push settings, device-local only
     if (t.dataset && t.dataset.sh) return shField(t);
     if (t.dataset && t.dataset.wf && (t.type === "number" || t.type === "text")) return onWorkoutField(t);
     if (t.dataset && t.dataset.ef && nav.editor) {
@@ -2447,6 +2553,7 @@
   });
   document.addEventListener("change", (ev) => {
     const t = ev.target;
+    if (t.id === "rmSel") { lsSet(RM_KEY, t.value); rnRender(); return; }
     if (t.dataset && t.dataset.sh) { shField(t); if (/kg$/.test(t.dataset.sh)) t.value = (num(t.value) || 0).toFixed(2); renderAll(true); if (t.dataset.sh === "rest") renderSheet(); return; }
     if (t.dataset && t.dataset.wf && (t.type === "checkbox" || t.tagName === "SELECT")) return onWorkoutField(t);
     if (t.id === "libm") { nav.libM = t.value; $("#libList").innerHTML = libListHtml(); }

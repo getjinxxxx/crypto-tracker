@@ -1,3 +1,10 @@
 node_modules/
 .DS_Store
 *.log
+
+push-worker/.dev.vars
+push-worker/.wrangler/
+push-worker/node_modules/
+push-worker/*.key
+push-worker/*.pem
+push-worker/vapid*.txt
