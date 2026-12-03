@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -284,7 +284,7 @@ var CE = (function () {
   function num(v) { const n = Number(v); return isNaN(n) ? 0 : n; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function escH(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-  function peso(n) { return "\u20B1" + num(n).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function peso(n) { const v = Math.round(num(n) * 100) / 100, f = v % 1 ? 2 : 0; return "\u20B1" + v.toLocaleString("en-PH", { minimumFractionDigits: f, maximumFractionDigits: 2 }); }
   function toast(msg) {
     let t = $("toast"); if (t) t.remove();
     t = document.createElement("div"); t.id = "toast"; t.textContent = msg;
@@ -520,6 +520,66 @@ var CE = (function () {
     return true;
   }
 
+  // v203: Anytime Fitness really debits on the 1st for PHP 2,252.50 (bank SMS Dec 1 2026). One-time, idempotent.
+  // Backs up the bill, the series and every scheduled occurrence it removes. Posted txns and payments are never touched.
+  // Bills and cards are separate cloud docs, so each half has its own flag (a stale copy of one never blocks or repeats the other).
+  function migrateAnytime203() {
+    if (BS.mig.autodebit_v203 && CS && CS.mig.autodebit_v203) return false;
+    if (!CS || !cloudOk.bills || !cloudOk.cards) return false;
+    const bill = BS.bills.find(function (b) { return b.via === "card" && /anytime\s*fitness/i.test(String(b.name || "")) && b.recId; });
+    if (!bill) return false;
+    const r = CS.recurring.find(function (x) { return x.id === bill.recId; });
+    if (!r) return false;
+    const t = todayIso(), n = Date.now();
+    let changed = false;
+    if (!BS.mig.autodebit_v203) {
+      BS.bak.autodebit_v203 = JSON.parse(JSON.stringify(bill));
+      bill.amount = 2252.5; bill.dueDay = 1; bill.startMonth = "2026-12"; bill.months = 12; bill.updatedAt = n;
+      BS.mig.autodebit_v203 = n;
+      persist(true); changed = true;
+    }
+    if (!CS.mig.autodebit_v203) {
+      // Only NOT-yet-posted scheduled occurrences are replaced; posted txns and payments stay.
+      const dropped = CS.txns.filter(function (x) { return x.recId === r.id && x.status === "scheduled" && x.date > t && !x.skipped; });
+      CS.mig.bak_autodebit_v203 = JSON.parse(JSON.stringify({ rec: r, dropped: dropped }));
+      const gone = {}; dropped.forEach(function (x) { gone[x.id] = 1; });
+      CS.txns = CS.txns.filter(function (x) { return !gone[x.id]; });
+      // The v19x debt migration pinned the Dec 5 - Jan 4 statement (then only the Dec 5 Anytime charge) to the Dec 28 payday.
+      // With the charge moved to Dec 1 that pin would split RCBC across two cutoffs, so drop it when it was not the user's
+      // own choice and the statement holds nothing but this series. It then follows the default (Jan 28, before the Feb 1 due).
+      const card = cardById(r.cardId), pk = r.cardId + "|2027-01";
+      if (card && CS.payOn && CS.payOn[pk] === "2026-12-28" && !(CS.payOnBy && CS.payOnBy[pk]) && !(CS.payPlan && CS.payPlan[pk]) &&
+          !CS.txns.some(function (x) { return x.cardId === r.cardId && x.recId !== r.id && !x.skipped && CE.stmtKeyOf(card, x.date) === "2027-01"; }) &&
+          !(CS.installments || []).some(function (i) { return i.cardId === r.cardId && CE.instSchedule(i).some(function (w) { return CE.stmtKeyOf(card, w.date) === "2027-01"; }); })) {
+        CS.mig.bak_autodebit_v203.payOn = {}; CS.mig.bak_autodebit_v203.payOn[pk] = CS.payOn[pk];
+        delete CS.payOn[pk];
+      }
+      r.amt = 225250; r.day = 1; r.startDate = "2026-12-01"; r.months = 12; r.billId = bill.id; r.active = bill.active !== false;
+      if (!Array.isArray(r.skipMonths)) r.skipMonths = [];
+      stampO(r);
+      genSeries(r);
+      CS.mig.autodebit_v203 = n;
+      cardsPersist(); changed = true;
+    }
+    return changed;
+  }
+  // Every card auto-debit bill: scheduled occurrences whose date has arrived become real transactions; missing ones are generated.
+  // Idempotent (keys recId|month, recId|date, recId|statement), so reloads and other devices never post twice.
+  function settleCardBills() {
+    if (!CS || !cloudOk.cards) return false;
+    const t = todayIso(); let made = 0;
+    BS.bills.forEach(function (b) {
+      if (b.via !== "card" || !b.active || !b.recId) return;
+      const r = CS.recurring.find(function (x) { return x.id === b.recId; });
+      if (!r || !r.active || !cardById(r.cardId)) return;
+      CS.txns.forEach(function (x) {
+        if (x.recId === r.id && x.status === "scheduled" && x.date <= t) { delete x.status; stampO(x); made++; }
+      });
+      made += genSeries(r);
+    });
+    if (made) cardsPersist();
+    return made > 0;
+  }
   // ---------- occurrences ----------
   function occIn(b, start, end) {
     if (!b.active) return null;
@@ -565,7 +625,7 @@ var CE = (function () {
         const b = x.b, paid = b.via === "manual" && BS.paid[b.id + "|" + x.o.key];
         h += "<div class='brow' data-act='edit' data-id='" + escH(b.id) + "'><div class='l'><div class='m'>" + escH(b.name) + "</div>" +
           "<div class='d'><span class='tag'>" + escH(viaTag(b)) + "</span>" + (paid ? "<span class='tag ok'>Paid</span>" : "") + (b.months > 0 ? b.months + " months" : "") + "</div></div>" +
-          "<div class='a'>" + peso(b.amount) + "<small>due " + shortDate(x.o.date) + "</small></div></div>";
+          "<div class='a'>" + peso(b.amount) + "<small>" + (b.via === "card" ? "debit " : "due ") + shortDate(x.o.date) + "</small></div></div>";
       });
       h += "</div>";
     });
@@ -671,8 +731,12 @@ var CE = (function () {
     const a = await loadCloudBills(), c = await loadCloudCards();
     let m = false;
     try { m = migrateAnytime(); } catch (e) { console.warn("[bills] migration failed", e); }
-    if (a || c || m) { if (!sheet) render(); }
+    let m3 = false, s3 = false;
+    try { m3 = migrateAnytime203(); } catch (e) { console.warn("[bills] v203 migration failed", e); }
+    try { s3 = settleCardBills(); } catch (e) { console.warn("[bills] settle failed", e); }
+    if (a || c || m || m3 || s3) { if (!sheet) render(); }
     if (m) toast("Anytime Fitness moved into Bills");
+    else if (m3) toast("Anytime Fitness fixed: 1st of month, \u20B12,252.50");
   }
   function revealApp() {
     $("lock").style.display = "none";
@@ -685,7 +749,7 @@ var CE = (function () {
     window.addEventListener("focus", refreshAll);
   }
 
-  const APP_VERSION = 201;
+  const APP_VERSION = 203;
   function setFooterVersion() { const fv = $("footVer"); if (fv) fv.textContent = "v" + APP_VERSION; }
   // Manual update only: shows a banner, never auto-reloads.
   async function checkForUpdate() {

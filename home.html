@@ -254,7 +254,7 @@
   }
 
   // ---------- Version / update chip (dashboard right side; no bottom banner) ----------
-  const APP_VERSION = 202;
+  const APP_VERSION = 203;
   function setVersionChipIdle() {
     const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION;
     const chip = document.getElementById("versionChip");
@@ -333,7 +333,7 @@
 
   // ---------- Compute headline numbers (robust; degrade to null) ----------
   function num(v) { const n = Number(v); return isNaN(n) ? 0 : n; }
-  function fmtPeso(n) { return "\u20b1" + (Math.round(n)).toLocaleString(); }
+  function fmtPeso(n) { const v = Math.round(num(n) * 100) / 100, f = v % 1 ? 2 : 0; return "\u20b1" + v.toLocaleString("en-US", { minimumFractionDigits: f, maximumFractionDigits: 2 }); }
 
   // Crypto state shape: rows = { coinId: [ { peso, price, pending, currency }, ... ] }.
   // "peso" is the invested amount (PHP for PHP buys). Sum active (non-pending) PHP buys.
