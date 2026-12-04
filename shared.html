@@ -10,9 +10,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
   :root {
-    --bg: #000000; --panel: #16161a; --panel-2: #232329; --line: #2a2a30;
-    --text: #f2f2f7; --muted: #8e8e93; --gold: #d4a017; --gold-bright: #f5c542;
-    --danger: #ff6b6b; --green: #34d399; --red: #ff6b6b; --accent: #4f8cff;
+    --bg: #000000; --panel: #15171e; --panel-2: #1c1f28; --line: #252935;
+    --text: #eef0f6; --muted: #8c92a6; --gold: #d4a017; --gold-bright: #f5c542;
+    --danger: #ff6f7d; --green: #3ad29f; --red: #ff6f7d; --accent: #4f8cff;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); }
@@ -42,7 +42,7 @@
   .summary .big { font-size: 24px; font-weight: 800; }
 
   .debt-item { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
-  .debt-item.paid-off { border-color: rgba(52,211,153,0.4); }
+  .debt-item.paid-off { border-color: rgba(58,210,159,0.4); }
   .d-amounts { display: flex; justify-content: space-between; font-size: 13px; margin: 8px 0; }
   .d-amounts .seg { text-align: center; flex: 1; }
   .d-amounts .seg .k { color: var(--muted); font-size: 11px; }
@@ -69,20 +69,20 @@
   .bd-dot.on { color: #000; font-size: 11px; font-weight: 800; line-height: 14px; text-align: center; }
   .bd-row.has-sub, .bd-row.paid-head { cursor: pointer; }
   .bd-row.paid-head .bd-label, .bd-row.paid-head .bd-amt { color: #c7c7cc; }
-  .chev { width: 14px; flex: none; color: #f2f2f7; font-size: 14px; text-align: center; }
+  .chev { width: 14px; flex: none; color: #eef0f6; font-size: 14px; text-align: center; }
   .bd-subrow { padding-left: 24px; font-size: 12.5px; color: #a1a1a6; }
   .bd-row.bd-paid .bd-label, .bd-row.bd-paid .bd-amt { color: #a1a1a6; }
-  .cut-card { background: #232329; border: 1px solid #2a2a30; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
-  .cut-card .cc-title { font-size: 12px; font-weight: 700; letter-spacing: .4px; color: #f2f2f7; margin-bottom: 6px; }
+  .cut-card { background: #1c1f28; border: 1px solid #252935; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+  .cut-card .cc-title { font-size: 12px; font-weight: 700; letter-spacing: .4px; color: #eef0f6; margin-bottom: 6px; }
   .cut-card .cc-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: #c7c7cc; padding: 2px 0; }
-  .cut-card .cc-total b { font-size: 20px; color: #f2f2f7; }
-  .cut-card .cc-total.over { color: #ff9a9a; } .cut-card .cc-total.over b { font-size: 14px; color: #ff9a9a; }
-  .cut-card .cc-list { margin-top: 6px; border-top: 1px solid #2a2a30; }
-  .cut-card .cc-row { display: flex; gap: 8px; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid #2a2a30; color: #f2f2f7; }
+  .cut-card .cc-total b { font-size: 20px; color: #eef0f6; }
+  .cut-card .cc-total.over { color: #ff8f99; } .cut-card .cc-total.over b { font-size: 14px; color: #ff8f99; }
+  .cut-card .cc-list { margin-top: 6px; border-top: 1px solid #252935; }
+  .cut-card .cc-row { display: flex; gap: 8px; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid #252935; color: #eef0f6; }
   .cut-card .cc-row .dt { width: 52px; flex: none; color: #c7c7cc; }
   .cut-card .cc-row .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .cut-card .cc-row .am { font-weight: 600; }
-  .cut-card .cc-row.over, .cut-card .cc-row.over .dt { color: #ff9a9a; background: rgba(255,107,107,0.08); }
+  .cut-card .cc-row.over, .cut-card .cc-row.over .dt { color: #ff8f99; background: rgba(255,111,125,0.08); }
   .cut-card .cc-empty { font-size: 12.5px; color: #c7c7cc; padding: 6px 0; }
   .cut-card .cc-month { display: flex; justify-content: space-between; font-size: 12px; color: #c7c7cc; margin-top: 6px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 16px; }

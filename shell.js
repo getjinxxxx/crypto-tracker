@@ -1,6 +1,6 @@
 ﻿/* shell.js — shared app chrome for every page (v3 mobile makeover).
  * 1) Loads theme.css and injects the chrome styles.
- * 2) Adds a slim sticky app bar: logo + Home on the left, page name, and an "Apps" button.
+ * 2) Adds a slim app bar at the top of the page (scrolls away, so it never covers a page's own popups or sticky bars): logo + Home on the left, page name, and an "Apps" button.
  * 3) "Apps" opens a bottom sheet with every tool as a tap-friendly icon grid, plus Lock
  *    and the "Update available" action.
  * Non-destructive: only ADDS elements; never rewrites a page's markup or logic.
@@ -11,7 +11,7 @@
   window.__shellLoaded = true;
 
   var FILE = (location.pathname.split("/").pop() || "home.html").toLowerCase();
-  var APP_VERSION = 204; // keep in sync with version.json
+  var APP_VERSION = 205; // keep in sync with version.json
 
   // Simple line icons (24x24, stroke = currentColor)
   var I = {
@@ -71,7 +71,7 @@
   }
 
   var css =
-    "#shAppbar{position:fixed;top:0;left:0;right:0;z-index:9000;padding-top:env(safe-area-inset-top);" +
+    "#shAppbar{position:absolute;top:0;left:0;right:0;z-index:80;padding-top:env(safe-area-inset-top);" +
       "background:rgba(11,12,16,.78);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);" +
       "border-bottom:1px solid rgba(255,255,255,.06);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;}" +
     "#shAppbar .sh-in{max-width:1200px;margin:0 auto;height:56px;display:flex;align-items:center;gap:10px;padding:0 12px;}" +

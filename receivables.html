@@ -18,16 +18,16 @@
 <style>
   :root {
     --bg: #000000;
-    --panel: #16161a;
-    --panel-2: #232329;
-    --line: #2a2a30;
-    --text: #f2f2f7;
-    --muted: #8e8e93;
+    --panel: #15171e;
+    --panel-2: #1c1f28;
+    --line: #252935;
+    --text: #eef0f6;
+    --muted: #8c92a6;
     --gold: #d4a017;
     --gold-bright: #f5c542;
-    --danger: #ff6b6b;
-    --green: #34d399;
-    --red: #ff6b6b;
+    --danger: #ff6f7d;
+    --green: #3ad29f;
+    --red: #ff6f7d;
     --accent: #4f8cff;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -118,14 +118,14 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
     padding: 14px 16px; margin-bottom: 14px;
   }
-  .debt-item.paid-off { border-color: rgba(52,211,153,0.4); }
+  .debt-item.paid-off { border-color: rgba(58,210,159,0.4); }
   .debt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .debt-head .d-name { font-size: 16px; font-weight: 700; flex: 1; }
   .debt-head .d-badge { font-size: 10px; font-weight: 700; padding: 2px 9px; border-radius: 999px; letter-spacing: .3px; }
-  .d-badge.b-paid { background: rgba(52,211,153,0.18); color: var(--green); }
+  .d-badge.b-paid { background: rgba(58,210,159,0.18); color: var(--green); }
   .d-badge.b-ok { background: rgba(79,140,255,0.18); color: #7fa8ff; }
   .d-badge.b-soon { background: rgba(245,197,66,0.18); color: var(--gold-bright); }
-  .d-badge.b-over { background: rgba(255,107,107,0.18); color: #ff8a8a; }
+  .d-badge.b-over { background: rgba(255,111,125,0.18); color: #ff8f99; }
   .debt-head .d-edit, .debt-head .d-del { background: none; border: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 2px 4px; }
   .debt-head .d-del { font-size: 18px; }
   .debt-head .d-edit:hover { color: var(--gold-bright); }
@@ -142,7 +142,7 @@
   /* Item rows (breakdown) */
   .bd-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 6px 0; border-top: 1px solid var(--line); }
   .bd-row:first-of-type { border-top: none; }
-  .bd-check { width: 16px; height: 16px; flex: none; cursor: pointer; accent-color: #34d399; }
+  .bd-check { width: 16px; height: 16px; flex: none; cursor: pointer; accent-color: #3ad29f; }
   .bd-label { flex: 1; }
   .bd-amt { font-weight: 600; }
   .bd-row.bd-paid .bd-label, .bd-row.bd-paid .bd-amt { color: var(--muted); text-decoration: line-through; }
@@ -153,7 +153,7 @@
   .bd-edit { font-size: 12px; } .bd-del { font-size: 15px; }
   .bd-edit:hover { color: var(--gold-bright); } .bd-del:hover { color: var(--danger); }
 
-  .reply-note { margin-top: 10px; background: linear-gradient(135deg, rgba(79,140,255,0.12), rgba(22,22,26,0.3));
+  .reply-note { margin-top: 10px; background: linear-gradient(135deg, rgba(79,140,255,0.12), rgba(21,23,30,0.3));
     border: 1px solid rgba(79,140,255,0.4); border-radius: 12px; padding: 9px 12px; }
   .reply-note .rn-head { color: #7fa8ff; font-size: 11px; font-weight: 700; cursor: pointer;
     display: flex; align-items: center; justify-content: space-between; }
@@ -217,9 +217,9 @@
   .efield label .sub { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; }
   .due-tag { display: inline-block; background: rgba(245,197,66,0.15); color: var(--gold-bright); font-size: 10px;
     font-weight: 700; padding: 1px 6px; border-radius: 999px; text-decoration: none; }
-  .due-tag.u-over { background: rgba(255,107,107,0.18); color: #ff8a8a; }
+  .due-tag.u-over { background: rgba(255,111,125,0.18); color: #ff8f99; }
   .due-tag.u-soon { background: rgba(255,159,107,0.18); color: #ffb48a; }
-  .due-tag.u-up   { background: rgba(52,211,153,0.15); color: #4fd1a5; }
+  .due-tag.u-up   { background: rgba(58,210,159,0.15); color: #4fd1a5; }
 
   /* 2-column dashboard grid on wide screens */
   @media (min-width: 900px) {
@@ -375,7 +375,7 @@
       </div>
       <div class="field" id="recurringField">
         <label>Recurring<span class="sub">monthly, until further notice (e.g. monthly allowance)</span></label>
-        <input type="checkbox" id="newRecurring" style="width:22px;height:22px;accent-color:#34d399" />
+        <input type="checkbox" id="newRecurring" style="width:22px;height:22px;accent-color:#3ad29f" />
       </div>
       <div class="field" id="termsField">
         <label>Number of terms<span class="sub">1 = single payment (no installment)</span></label>
@@ -985,17 +985,17 @@
     const people = order.filter(p => totals[p] > 0);
     const labels = people;
     const data = people.map(p => totals[p]);
-    const palette = ["#34d399", "#f5c542", "#4f8cff", "#ff6b6b", "#b07cff", "#ff9f6b", "#6bd3ff", "#ff6bd3"];
+    const palette = ["#3ad29f", "#f5c542", "#4f8cff", "#ff6f7d", "#b07cff", "#ff9f6b", "#6bd3ff", "#ff6bd3"];
     const colors = people.map((p, i) => palette[i % palette.length]);
 
     if (debtChart) debtChart.destroy();
     debtChart = new Chart(canvas.getContext("2d"), {
       type: "doughnut",
-      data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: "#16161a", borderWidth: 2 }] },
+      data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: "#15171e", borderWidth: 2 }] },
       options: {
         responsive: true, maintainAspectRatio: false, cutout: "60%",
         plugins: {
-          legend: { position: "right", labels: { color: "#f2f2f7", font: { size: 11 }, boxWidth: 10, padding: 8 } },
+          legend: { position: "right", labels: { color: "#eef0f6", font: { size: 11 }, boxWidth: 10, padding: 8 } },
           tooltip: { callbacks: { label: (it) => it.label + ": \u20b1" + Number(it.parsed).toLocaleString("en-US", { maximumFractionDigits: 0 }) } }
         }
       }

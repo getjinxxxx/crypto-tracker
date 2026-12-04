@@ -27,7 +27,7 @@
     --accent-2: #ffb061;      /* amber */
     --accent-dim: rgba(255,122,26,0.14);
     --green: #35d07f;
-    --red: #ff6b6b;
+    --red: #ff6f7d;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); }
@@ -209,7 +209,7 @@
   }
 
   // ---------- Version / update chip (dashboard right side; no bottom banner) ----------
-  const APP_VERSION = 204;
+  const APP_VERSION = 205;
   function setVersionChipIdle() {
     const fv = document.getElementById("footVer"); if (fv) fv.textContent = "v" + APP_VERSION;
     const chip = document.getElementById("versionChip");
@@ -557,13 +557,13 @@
     const dots = "\u2022\u2022\u2022\u2022\u2022\u2022";
     const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
     const $ = n => shown ? fmtPeso(n) : dots;
-    const row = (name, val, tag, neg) => '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;"><span style="min-width:0;overflow-wrap:anywhere;color:#c9ccd8;">' + esc(name) + (tag ? ' <span style="color:#a9aebd;font-size:11px;">' + esc(tag) + '</span>' : '') + '</span><span style="white-space:nowrap;color:#e8eaf2;">' + (neg ? "\u2212 " : "") + (val == null ? "" : $(val)) + '</span></div>';
+    const row = (name, val, tag, neg) => '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;"><span style="min-width:0;overflow-wrap:anywhere;color:#c3c8d6;">' + esc(name) + (tag ? ' <span style="color:#9aa0b4;font-size:11px;">' + esc(tag) + '</span>' : '') + '</span><span style="white-space:nowrap;color:#e8eaf2;">' + (neg ? "\u2212 " : "") + (val == null ? "" : $(val)) + '</span></div>';
     let html = "";
     [c0, c1].forEach((cur, i) => {
       const p = planFor(cur);
       if (!p) return;
       const open = !!PLAN_OPEN[p.key], ok = p.left >= 0;
-      const col = ok ? "#34d399" : "#ff8a8a";
+      const col = ok ? "#3ad29f" : "#ff8f99";
       const status = ok ? "On track" : ("Short by " + (shown ? fmtPeso(-p.left) : dots));
       let det = "";
       if (open) {
@@ -572,17 +572,17 @@
           p.manual.map(x => row(x.b.name || "Bill", num(x.b.amount), "Manual \u00b7 " + x.date.slice(5), true)).join("") +
           row("Budget (limits)", p.budget, "", true) +
           '<div style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px;">' + row("Remaining", p.left < 0 ? -p.left : p.left, p.left < 0 ? "short" : "") + '</div>' +
-          ((p.cardBills.length || p.salBills.length) ? '<div style="margin-top:8px;font-size:11px;color:#a9aebd;">Already counted elsewhere</div>' +
+          ((p.cardBills.length || p.salBills.length) ? '<div style="margin-top:8px;font-size:11px;color:#9aa0b4;">Already counted elsewhere</div>' +
             p.cardBills.map(x => row(x.b.name || "Bill", num(x.b.amount), "In Cards \u00b7 " + x.date.slice(5))).join("") +
             p.salBills.map(x => row(x.b.name || "Bill", num(x.b.amount), "In take-home \u00b7 " + x.date.slice(5))).join("") : "") +
           '</div>';
       }
       html += '<div class="stat" data-plan="' + i + '">' +
-        '<div class="s-top" style="gap:8px;"><div class="s-label" style="color:#a9aebd;">Payday plan \u00b7 ' + (i === 0 ? "This" : "Next") + ' cutoff (' + p.label + ')</div>' +
-        '<button type="button" onclick="togglePlan(\'' + p.key + '\')" aria-expanded="' + open + '" style="background:transparent;border:1px solid #3a3e4d;color:#c9ccd8;border-radius:8px;min-width:30px;height:26px;font-size:12px;cursor:pointer;">' + (open ? "Hide" : "Details") + '</button></div>' +
+        '<div class="s-top" style="gap:8px;"><div class="s-label" style="color:#9aa0b4;">Payday plan \u00b7 ' + (i === 0 ? "This" : "Next") + ' cutoff (' + p.label + ')</div>' +
+        '<button type="button" onclick="togglePlan(\'' + p.key + '\')" aria-expanded="' + open + '" style="background:transparent;border:1px solid #323746;color:#c3c8d6;border-radius:8px;min-width:30px;height:26px;font-size:12px;cursor:pointer;">' + (open ? "Hide" : "Details") + '</button></div>' +
         '<div class="s-val" style="color:' + col + ';font-size:22px;">' + (shown ? (ok ? fmtPeso(p.left) : "-" + fmtPeso(-p.left)) : dots) + '</div>' +
         '<div class="s-sub" style="color:' + col + ';font-weight:700;">' + status + '</div>' +
-        '<div class="s-sub" style="color:#a9aebd;">' + (shown ? (fmtPeso(p.tk) + " \u2212 " + fmtPeso(p.debts + p.cards) + " debts/cards \u2212 " + fmtPeso(p.manualSum) + " bills \u2212 " + fmtPeso(p.budget) + " budget") : "take-home \u2212 debts \u2212 bills \u2212 budget") + '</div>' +
+        '<div class="s-sub" style="color:#9aa0b4;">' + (shown ? (fmtPeso(p.tk) + " \u2212 " + fmtPeso(p.debts + p.cards) + " debts/cards \u2212 " + fmtPeso(p.manualSum) + " bills \u2212 " + fmtPeso(p.budget) + " budget") : "take-home \u2212 debts \u2212 bills \u2212 budget") + '</div>' +
         det + '</div>';
     });
     el.innerHTML = html;
@@ -596,10 +596,10 @@
       const cur = ladCurrent(), P = ladPeriod(cur.key, cur.cut), lim = budgetLimit(bd), sp = budgetSpent(bd, P.start, P.end);
       const over = sp > lim, pct = lim > 0 ? Math.min(100, Math.round(sp / lim * 100)) : 0;
       html += '<div class="stat" id="budgetTile" onclick="location.href=\'budget.html\'" style="cursor:pointer;">' +
-        '<div class="s-top"><div class="s-label" style="color:#a9aebd;">Budget (' + (cur.cut === "1st" ? "13th" : "28th") + ' cutoff)</div></div>' +
-        '<div class="s-val" style="color:' + (over ? "#ff8a8a" : "#e8eaf2") + ';">' + (shown ? fmtPeso(sp) : dots) + '</div>' +
-        '<div class="s-sub" style="color:#a9aebd;">' + (shown ? ("of " + fmtPeso(lim) + " limit" + (over ? " \u00b7 over" : "")) : "spent vs limit") + '</div>' +
-        '<div style="height:6px;border-radius:4px;background:#2a2e3b;margin-top:8px;overflow:hidden;"><div style="height:100%;width:' + (shown ? pct : 0) + '%;background:' + (over ? "#ff6b6b" : "#ff7a1a") + ';"></div></div></div>';
+        '<div class="s-top"><div class="s-label" style="color:#9aa0b4;">Budget (' + (cur.cut === "1st" ? "13th" : "28th") + ' cutoff)</div></div>' +
+        '<div class="s-val" style="color:' + (over ? "#ff8f99" : "#e8eaf2") + ';">' + (shown ? fmtPeso(sp) : dots) + '</div>' +
+        '<div class="s-sub" style="color:#9aa0b4;">' + (shown ? ("of " + fmtPeso(lim) + " limit" + (over ? " \u00b7 over" : "")) : "spent vs limit") + '</div>' +
+        '<div style="height:6px;border-radius:4px;background:#2a2e3b;margin-top:8px;overflow:hidden;"><div style="height:100%;width:' + (shown ? pct : 0) + '%;background:' + (over ? "#ff6f7d" : "#ff7a1a") + ';"></div></div></div>';
     }
     const nw = networthState();
     if (nw && nw.snaps.length) {
@@ -607,9 +607,9 @@
       if (sn.length) {
         const last = sn[sn.length - 1], prev = sn.length > 1 ? sn[sn.length - 2] : null;
         const d = prev ? num(last.net) - num(prev.net) : null;
-        const dc = d == null ? "#a9aebd" : (d >= 0 ? "#34d399" : "#ff8a8a");
+        const dc = d == null ? "#9aa0b4" : (d >= 0 ? "#3ad29f" : "#ff8f99");
         html += '<div class="stat" id="nwTile" onclick="location.href=\'networth.html\'" style="cursor:pointer;">' +
-          '<div class="s-top"><div class="s-label" style="color:#a9aebd;">Net worth (' + last.month + ')</div></div>' +
+          '<div class="s-top"><div class="s-label" style="color:#9aa0b4;">Net worth (' + last.month + ')</div></div>' +
           '<div class="s-val">' + (shown ? peso2(num(last.net)) : dots) + '</div>' +
           '<div class="s-sub" style="color:' + dc + ';">' + (d == null ? "No earlier month yet" : (shown ? ((d >= 0 ? "\u25B2 " : "\u25BC ") + fmtPeso(Math.abs(d)) + " vs " + prev.month) : "change vs last month")) + '</div></div>';
       }
@@ -644,18 +644,18 @@
     ).join("");
     const lad = leftAfterDebts();
     if (lad) {
-      const col = lad.left >= 0 ? "#34d399" : "#ff8a8a";
+      const col = lad.left >= 0 ? "#3ad29f" : "#ff8f99";
       const amt = (lad.left < 0 ? "-" : "") + fmtPeso(Math.abs(lad.left));
       const dots = "\u2022\u2022\u2022\u2022\u2022\u2022";
-      const btn = '<button type="button" onclick="event.stopPropagation();toggleLadMin()" aria-label="' + (ladMin() ? "Expand" : "Minimize") + '" title="' + (ladMin() ? "Expand" : "Minimize") + '" style="background:transparent;border:1px solid #3a3e4d;color:#c9ccd8;border-radius:8px;min-width:30px;height:26px;font-size:15px;line-height:1;cursor:pointer;">' + (ladMin() ? "+" : "\u2212") + '</button>';
+      const btn = '<button type="button" onclick="event.stopPropagation();toggleLadMin()" aria-label="' + (ladMin() ? "Expand" : "Minimize") + '" title="' + (ladMin() ? "Expand" : "Minimize") + '" style="background:transparent;border:1px solid #323746;color:#c3c8d6;border-radius:8px;min-width:30px;height:26px;font-size:15px;line-height:1;cursor:pointer;">' + (ladMin() ? "+" : "\u2212") + '</button>';
       if (ladMin()) {
         html += '<div class="stat" id="ladTile" onclick="location.href=\'debt.html\'" style="cursor:pointer;padding:10px 16px;">' +
           '<div class="s-top" style="align-items:center;gap:8px;"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;color:' + col + ';">Left after debts - ' + (shown ? amt : dots) + '</div>' + btn + '</div></div>';
       } else {
         html += '<div class="stat" id="ladTile" onclick="location.href=\'debt.html\'" style="cursor:pointer;">' +
-          '<div class="s-top" style="gap:8px;"><div class="s-label" style="color:#a9aebd;">Left after debts (' + lad.cut + ' cutoff)</div>' + btn + '</div>' +
+          '<div class="s-top" style="gap:8px;"><div class="s-label" style="color:#9aa0b4;">Left after debts (' + lad.cut + ' cutoff)</div>' + btn + '</div>' +
           '<div class="s-val" style="color:' + col + ';">' + (shown ? amt : dots) + '</div>' +
-          '<div class="s-sub" style="color:#a9aebd;">' + (shown ? (fmtPeso(lad.takeHome) + ' take-home \u2212 ' + fmtPeso(lad.bills) + ' due') : 'take-home \u2212 due') + '</div>' +
+          '<div class="s-sub" style="color:#9aa0b4;">' + (shown ? (fmtPeso(lad.takeHome) + ' take-home \u2212 ' + fmtPeso(lad.bills) + ' due') : 'take-home \u2212 due') + '</div>' +
           sparkline(lad.left >= 0 ? 13 : 17, col) +
         '</div>';
       }
@@ -664,10 +664,10 @@
     if (csn) {
       const nx = csn.next ? ("Next: " + String(csn.next.card || "card").replace(/</g, "&lt;") + " \u00b7 " + csn.next.date) : "No statement due";
       html += '<div class="stat" id="cardsTile" onclick="location.href=\'cards.html\'" style="cursor:pointer;">' +
-        '<div class="s-top"><div class="s-label" style="color:#a9aebd;">Cards owed</div></div>' +
-        '<div class="s-val" style="color:#b6b4ff;">' + (shown ? fmtPeso(num(csn.owed) / 100) : "\u2022\u2022\u2022\u2022\u2022\u2022") + '</div>' +
-        '<div class="s-sub" style="color:#a9aebd;">' + (shown ? nx : "Tap to open Card Tracker") + '</div>' +
-        sparkline(19, "#8f8cf5") + '</div>';
+        '<div class="s-top"><div class="s-label" style="color:#9aa0b4;">Cards owed</div></div>' +
+        '<div class="s-val" style="color:#a3adff;">' + (shown ? fmtPeso(num(csn.owed) / 100) : "\u2022\u2022\u2022\u2022\u2022\u2022") + '</div>' +
+        '<div class="s-sub" style="color:#9aa0b4;">' + (shown ? nx : "Tap to open Card Tracker") + '</div>' +
+        sparkline(19, "#7d8bff") + '</div>';
     }
     html += summaryTiles(shown);
     document.getElementById("stats").innerHTML = html;

@@ -102,8 +102,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: #7d8bff; min-height:
 .d-bar, .bar, .scan-prog { border-radius: 999px !important; background: var(--panel-2) !important; }
 .d-bar .fill, .bar > span, .scan-bar { background: var(--grad) !important; }
 
-/* ---- Headings ---- */
-.title, h1.title { background: var(--grad) !important; -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important; }
+/* ---- Page titles: one consistent style on every tool ---- */
+.top-title, .topbar .ttl, .topbar .page-title, .topbar > h1, .topbar h1.title {
+  font-size: 24px !important; font-weight: 800 !important; letter-spacing: -.4px !important; line-height: 1.15 !important;
+  text-transform: none !important; text-align: left !important; margin: 0 !important;
+  color: var(--text) !important; background: none !important; -webkit-text-fill-color: currentColor !important;
+}
+.top-title { margin: 2px 0 16px !important; }
+.topbar { align-items: center !important; }
 
 /* ---- Lists ---- */
 .row { border-color: var(--line) !important; }

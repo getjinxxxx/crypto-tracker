@@ -10,9 +10,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
   :root {
-    --bg: #000000; --panel: #16161a; --panel-2: #232329; --line: #2a2a30;
-    --text: #f2f2f7; --muted: #8e8e93; --gold: #d4a017; --gold-bright: #f5c542;
-    --green: #34d399; --red: #ff6b6b; --accent: #4f8cff;
+    --bg: #000000; --panel: #15171e; --panel-2: #1c1f28; --line: #252935;
+    --text: #eef0f6; --muted: #8c92a6; --gold: #d4a017; --gold-bright: #f5c542;
+    --green: #3ad29f; --red: #ff6f7d; --accent: #4f8cff;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); }
@@ -31,7 +31,7 @@
   }
 
   .disclaimer {
-    background: linear-gradient(135deg, rgba(212,160,23,0.10), rgba(22,22,26,0.3));
+    background: linear-gradient(135deg, rgba(212,160,23,0.10), rgba(21,23,30,0.3));
     border: 1px solid rgba(212,160,23,0.3); border-radius: 14px;
     padding: 12px 14px; margin-bottom: 16px; font-size: 12.5px; line-height: 1.5; color: var(--text);
   }
@@ -70,8 +70,8 @@
     display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800;
     padding: 8px 14px; border-radius: 12px; letter-spacing: .3px; margin-bottom: 10px;
   }
-  .verdict.buy  { background: rgba(52,211,153,0.14); color: var(--green); border: 1px solid rgba(52,211,153,0.4); }
-  .verdict.sell { background: rgba(255,107,107,0.14); color: var(--red); border: 1px solid rgba(255,107,107,0.4); }
+  .verdict.buy  { background: rgba(58,210,159,0.14); color: var(--green); border: 1px solid rgba(58,210,159,0.4); }
+  .verdict.sell { background: rgba(255,111,125,0.14); color: var(--red); border: 1px solid rgba(255,111,125,0.4); }
   .verdict.hold { background: rgba(142,142,147,0.12); color: var(--text); border: 1px solid var(--line); }
 
   .levels { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
@@ -542,11 +542,11 @@
 
   // ---------- Fear & Greed Index (whole-market sentiment, 0-100) ----------
   function fngColor(v) {
-    if (v <= 25) return "#ff6b6b";       // extreme fear (red)
+    if (v <= 25) return "#ff6f7d";       // extreme fear (red)
     if (v <= 45) return "#f0883e";       // fear (orange)
     if (v <= 55) return "#f5c542";       // neutral (gold)
     if (v <= 75) return "#9ccc65";       // greed (light green)
-    return "#34d399";                    // extreme greed (green)
+    return "#3ad29f";                    // extreme greed (green)
   }
   async function loadFearGreed() {
     const host = document.getElementById("fngWidget");

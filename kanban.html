@@ -17,16 +17,16 @@
 <style>
   :root {
     --bg: #000000;
-    --panel: #16161a;
-    --panel-2: #232329;
-    --line: #2a2a30;
-    --text: #f2f2f7;
-    --muted: #8e8e93;
+    --panel: #15171e;
+    --panel-2: #1c1f28;
+    --line: #252935;
+    --text: #eef0f6;
+    --muted: #8c92a6;
     --gold: #d4a017;
     --gold-bright: #f5c542;
-    --danger: #ff6b6b;
-    --green: #34d399;
-    --red: #ff6b6b;
+    --danger: #ff6f7d;
+    --green: #3ad29f;
+    --red: #ff6f7d;
     --orange: #ffa94d;
     --accent: #4f8cff;
   }
@@ -99,7 +99,7 @@
   .pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
   .pill.label { background: rgba(79,140,255,.18); color: #9ec1ff; }
   .pill.due { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
-  .pill.due.overdue { color: var(--red); border-color: rgba(255,107,107,.5); }
+  .pill.due.overdue { color: var(--red); border-color: rgba(255,111,125,.5); }
   .pill.due.soon { color: var(--orange); border-color: rgba(255,169,77,.5); }
   .card .c-move { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
   .card .c-move button { background: var(--panel); border: 1px solid var(--line); color: var(--muted); border-radius: 6px; width: 22px; height: 22px; font-size: 12px; cursor: pointer; line-height: 1; padding: 0; }
@@ -152,7 +152,6 @@
   <div id="app" class="hidden">
     <div class="topbar">
       <a class="home" href="home.html">&larr; Home</a>
-      <div class="spacer"></div>
       <h1 class="title">Kanban</h1>
     </div>
 

@@ -13,65 +13,65 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: #0b0c10; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: #f2f2f7; max-width: 720px; margin: 0 auto; padding: 14px 12px calc(40px + env(safe-area-inset-bottom)); line-height: 1.4; overflow-x: hidden; }
+    color: #eef0f6; max-width: 720px; margin: 0 auto; padding: 14px 12px calc(40px + env(safe-area-inset-bottom)); line-height: 1.4; overflow-x: hidden; }
   body.locked, body.shopen { overflow: hidden; }
   #app.hidden { display: none; }
 
   #lock { position: fixed; inset: 0; background: #0b0c10; z-index: 500; display: flex; align-items: center; justify-content: center; padding: 24px; }
-  #lock .lock-card { background: #1b1d26; border: 1px solid #2e313d; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; text-align: center; }
+  #lock .lock-card { background: #15171e; border: 1px solid #2a2f3d; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; text-align: center; }
   #lock .lk-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
-  #lock .lk-sub { color: #a9aebd; font-size: 13px; margin-bottom: 20px; }
-  #lock input { width: 100%; background: #12141b; border: 1px solid #3a3e4d; color: #f2f2f7; border-radius: 12px; padding: 13px 14px; font-size: 20px; text-align: center; letter-spacing: 6px; }
-  #lock input:focus { outline: none; border-color: #8f8cf5; }
-  #lock button { width: 100%; background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 14px; }
-  #lock .lk-err { color: #ff9a9a; font-size: 13px; margin-top: 12px; min-height: 16px; }
+  #lock .lk-sub { color: #9aa0b4; font-size: 13px; margin-bottom: 20px; }
+  #lock input { width: 100%; background: #111318; border: 1px solid #323746; color: #eef0f6; border-radius: 12px; padding: 13px 14px; font-size: 20px; text-align: center; letter-spacing: 6px; }
+  #lock input:focus { outline: none; border-color: #7d8bff; }
+  #lock button { width: 100%; background: #7d8bff; color: #071019; border: none; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 14px; }
+  #lock .lk-err { color: #ff8f99; font-size: 13px; margin-top: 12px; min-height: 16px; }
 
   .topbar { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; padding-left: 52px; min-height: 44px; }
   .topbar .ttl { font-size: 16px; font-weight: 800; letter-spacing: .4px; flex: 1; min-width: 0; }
   button { font-family: inherit; cursor: pointer; }
-  .btn { background: #8f8cf5; color: #0f0f1a; border: none; border-radius: 10px; padding: 11px 14px; font-size: 15px; font-weight: 800; }
-  .btn.sec { background: #2a2d3c; color: #f2f2f7; border: 1px solid #3a3e4d; font-weight: 700; }
+  .btn { background: #7d8bff; color: #071019; border: none; border-radius: 10px; padding: 11px 14px; font-size: 15px; font-weight: 800; }
+  .btn.sec { background: #1f2330; color: #eef0f6; border: 1px solid #323746; font-weight: 700; }
   .btn.dng { background: #3a2327; color: #ffb4b4; border: 1px solid #6b3a40; font-weight: 700; }
   .btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
-  .x { background: transparent; border: 1px solid #3a3e4d; color: #c9ccd8; border-radius: 8px; width: 36px; height: 36px; font-size: 16px; flex: none; }
+  .x { background: transparent; border: 1px solid #323746; color: #c3c8d6; border-radius: 8px; width: 36px; height: 36px; font-size: 16px; flex: none; }
 
-  .card { background: #1b1d26; border: 1px solid #2e313d; border-left: 4px solid #8f8cf5; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-  .card h2 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #cfcffb; text-transform: uppercase; display: flex; gap: 8px; align-items: center; }
+  .card { background: #15171e; border: 1px solid #2a2f3d; border-left: 4px solid #7d8bff; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #c9d0ff; text-transform: uppercase; display: flex; gap: 8px; align-items: center; }
   .card h2 .sp { flex: 1; }
   .big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .hint { color: #a9aebd; font-size: 12px; margin: 4px 0 0; }
-  .empty { color: #a9aebd; font-size: 14px; text-align: center; padding: 14px 8px; }
-  .up { color: #34d399; }
-  .down { color: #ff8a8a; }
-  .flat { color: #a9aebd; }
+  .hint { color: #9aa0b4; font-size: 12px; margin: 4px 0 0; }
+  .empty { color: #9aa0b4; font-size: 14px; text-align: center; padding: 14px 8px; }
+  .up { color: #3ad29f; }
+  .down { color: #ff8f99; }
+  .flat { color: #9aa0b4; }
 
-  .nrow { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #2a2d38; }
+  .nrow { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #252935; }
   .nrow:first-of-type { border-top: none; }
   .nrow.tap { cursor: pointer; }
   .nrow .l { flex: 1; min-width: 0; }
   .nrow .m { font-weight: 600; overflow-wrap: anywhere; }
-  .nrow .d { font-size: 12px; color: #a9aebd; overflow-wrap: anywhere; }
+  .nrow .d { font-size: 12px; color: #9aa0b4; overflow-wrap: anywhere; }
   .nrow .a { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-  .tot { display: flex; gap: 10px; padding-top: 8px; margin-top: 4px; border-top: 1px solid #3a3e4d; font-weight: 800; }
+  .tot { display: flex; gap: 10px; padding-top: 8px; margin-top: 4px; border-top: 1px solid #323746; font-weight: 800; }
   .tot span:first-child { flex: 1; }
   .tot span:last-child { font-variant-numeric: tabular-nums; }
   .eq { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
-  input[type=text], select { background: #12141b; color: #f2f2f7; border: 1px solid #3a3e4d; border-radius: 8px; padding: 10px; font-size: 16px; min-width: 0; font-family: inherit; width: 100%; }
-  input:focus, select:focus { outline: none; border-color: #8f8cf5; }
-  label.fl { display: block; font-size: 12px; color: #a9aebd; margin: 12px 0 3px; }
+  input[type=text], select { background: #111318; color: #eef0f6; border: 1px solid #323746; border-radius: 8px; padding: 10px; font-size: 16px; min-width: 0; font-family: inherit; width: 100%; }
+  input:focus, select:focus { outline: none; border-color: #7d8bff; }
+  label.fl { display: block; font-size: 12px; color: #9aa0b4; margin: 12px 0 3px; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   .acts .btn { flex: 1 1 110px; }
-  .ferr { color: #ff9a9a; font-size: 12px; margin-top: 6px; min-height: 14px; }
+  .ferr { color: #ff8f99; font-size: 12px; margin-top: 6px; min-height: 14px; }
 
   #sheet { position: fixed; inset: 0; z-index: 400; display: none; }
   #sheet.on { display: block; }
   #sheet .sh-back { position: absolute; inset: 0; background: rgba(0,0,0,.65); }
-  #sheet .sh-box { position: absolute; left: 0; right: 0; bottom: 0; max-width: 720px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: #1b1d26; border: 1px solid #2e313d; border-radius: 18px 18px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); }
+  #sheet .sh-box { position: absolute; left: 0; right: 0; bottom: 0; max-width: 720px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: #15171e; border: 1px solid #2a2f3d; border-radius: 18px 18px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); }
   #sheet h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
   #sheet h3 span { flex: 1; }
-  #toast { position: fixed; left: 12px; right: 12px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 700; max-width: 520px; margin: 0 auto; background: #2a2d3c; color: #f2f2f7; border: 1px solid #5b5f78; border-radius: 12px; padding: 10px 12px; font-size: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
-  .foot { text-align: center; color: #8d92a3; font-size: 11px; margin-top: 18px; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 700; max-width: 520px; margin: 0 auto; background: #1f2330; color: #eef0f6; border: 1px solid #3a4052; border-radius: 12px; padding: 10px 12px; font-size: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .foot { text-align: center; color: #8c92a6; font-size: 11px; margin-top: 18px; }
 </style>
 </head>
 <body class="locked">
@@ -88,7 +88,7 @@
 
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="ttl">NET WORTH</div>
+    <div class="ttl">Net Worth</div>
   </div>
   <div id="main"></div>
   <div class="foot">Net Worth &bull; <span id="footVer"></span></div>
@@ -382,7 +382,7 @@
     if ($("updateBanner")) return;
     const bar = document.createElement("div");
     bar.id = "updateBanner";
-    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:600;background:#8f8cf5;color:#0f0f1a;font-size:13px;font-weight:700;text-align:center;padding:10px 14px;cursor:pointer;box-shadow:0 -2px 10px rgba(0,0,0,.4)";
+    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:600;background:#7d8bff;color:#071019;font-size:13px;font-weight:700;text-align:center;padding:10px 14px;cursor:pointer;box-shadow:0 -2px 10px rgba(0,0,0,.4)";
     bar.textContent = "Update available (v" + ver + ") \u2014 tap to refresh";
     bar.onclick = async function () {
       bar.textContent = "Updating\u2026";

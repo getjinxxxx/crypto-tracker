@@ -23,16 +23,16 @@
 <style>
   :root {
     --bg: #000000;
-    --panel: #16161a;
-    --panel-2: #232329;
-    --line: #2a2a30;
-    --text: #f2f2f7;
-    --muted: #8e8e93;
+    --panel: #15171e;
+    --panel-2: #1c1f28;
+    --line: #252935;
+    --text: #eef0f6;
+    --muted: #8c92a6;
     --gold: #d4a017;
     --gold-bright: #f5c542;
-    --danger: #ff6b6b;
-    --green: #34d399;
-    --red: #ff6b6b;
+    --danger: #ff6f7d;
+    --green: #3ad29f;
+    --red: #ff6f7d;
     --accent: #4f8cff;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -107,7 +107,7 @@
     /* Aesthetic framed container matching the dark + gold motif */
     margin: 6px auto 10px;              /* centered with breathing room */
     padding: 6px 12px 10px;
-    background: linear-gradient(160deg, rgba(212,160,23,0.05), rgba(22,22,26,0.2));
+    background: linear-gradient(160deg, rgba(212,160,23,0.05), rgba(21,23,30,0.2));
     border: 1px solid rgba(212,160,23,0.28);
     border-radius: 14px;
     box-shadow: inset 0 1px 0 rgba(245,197,66,0.08), 0 2px 10px rgba(0,0,0,0.35);
@@ -244,10 +244,10 @@
   .risk-badge.r-stable { background: rgba(39,161,123,0.18); color: #4fd1a5; }
   .risk-badge.r-steady { background: rgba(79,140,255,0.18); color: #7fa8ff; }
   .risk-badge.r-mid { background: rgba(245,197,66,0.18); color: var(--gold-bright); }
-  .risk-badge.r-high { background: rgba(255,107,107,0.18); color: #ff8a8a; }
+  .risk-badge.r-high { background: rgba(255,111,125,0.18); color: #ff8f99; }
 
   /* Beginner plain-explain box per coin */
-  .coin-explain { background: linear-gradient(135deg, rgba(79,140,255,0.08), rgba(22,22,26,0.3));
+  .coin-explain { background: linear-gradient(135deg, rgba(79,140,255,0.08), rgba(21,23,30,0.3));
     border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 2px 0 10px; font-size: 13px; line-height: 1.5; }
   .coin-explain .big { font-weight: 800; font-size: 15px; }
   .coin-explain .big.up { color: var(--green); } .coin-explain .big.down { color: var(--red); }
@@ -2256,11 +2256,11 @@
     if (allocChart) allocChart.destroy();
     allocChart = new Chart(canvas.getContext("2d"), {
       type: "doughnut",
-      data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: "#16161a", borderWidth: 2 }] },
+      data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: "#15171e", borderWidth: 2 }] },
       options: {
         responsive: true, maintainAspectRatio: false, cutout: "62%",
         plugins: {
-          legend: { position: "right", labels: { color: "#f2f2f7", font: { size: 11 }, boxWidth: 10, padding: 8 } },
+          legend: { position: "right", labels: { color: "#eef0f6", font: { size: 11 }, boxWidth: 10, padding: 8 } },
           tooltip: { callbacks: { label: (it) => it.label + ": \u20b1" + Number(it.parsed).toLocaleString("en-US", { maximumFractionDigits: 0 }) } }
         }
       }
@@ -2340,11 +2340,11 @@
 
   // ---------- Fear & Greed Index ----------
   function fngColor(v) {
-    if (v <= 25) return "#ff6b6b";
+    if (v <= 25) return "#ff6f7d";
     if (v <= 45) return "#f0883e";
     if (v <= 55) return "#f5c542";
     if (v <= 75) return "#9ccc65";
-    return "#34d399";
+    return "#3ad29f";
   }
   async function loadFearGreedIndex() {
     const host = document.getElementById("fngWidget");
@@ -2568,18 +2568,18 @@
     if (historyChart) historyChart.destroy();
     const ctx = canvas.getContext("2d");
     const grad = ctx.createLinearGradient(0, 0, 0, 130);
-    grad.addColorStop(0, up ? "rgba(52,211,153,0.28)" : "rgba(255,107,107,0.28)");
+    grad.addColorStop(0, up ? "rgba(58,210,159,0.28)" : "rgba(255,111,125,0.28)");
     grad.addColorStop(1, "rgba(0,0,0,0)");
     historyChart = new Chart(ctx, {
       type: "line",
-      data: { labels, datasets: [{ data: values, borderColor: up ? "#34d399" : "#ff6b6b",
+      data: { labels, datasets: [{ data: values, borderColor: up ? "#3ad29f" : "#ff6f7d",
         backgroundColor: grad, borderWidth: 2, fill: true, pointRadius: 0, tension: 0.25 }] },
       options: { responsive: true, maintainAspectRatio: false, animation: false,
         plugins: { legend: { display: false },
           tooltip: { callbacks: { label: (it) => "\u20b1" + Number(it.parsed.y).toLocaleString("en-US", { maximumFractionDigits: 2 }) } } },
-        scales: { x: { grid: { display: false }, ticks: { color: "#8e8e93", font: { size: 9 }, maxTicksLimit: 5, maxRotation: 0 } },
+        scales: { x: { grid: { display: false }, ticks: { color: "#8c92a6", font: { size: 9 }, maxTicksLimit: 5, maxRotation: 0 } },
           y: { position: "right", grid: { color: "rgba(255,255,255,0.05)" },
-               ticks: { color: "#8e8e93", font: { size: 10 }, maxTicksLimit: 4,
+               ticks: { color: "#8c92a6", font: { size: 10 }, maxTicksLimit: 4,
                         callback: (v) => "\u20b1" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }) } } }
       }
     });
@@ -2588,7 +2588,7 @@
       const first = values[0], last = values[values.length - 1];
       const diff = last - first, pct = first > 0 ? (diff / first) * 100 : 0;
       const scope = historyView === "all" ? "" : " (" + historyView + ")";
-      note.innerHTML = "Since tracking started" + scope + ": <b style='color:" + (diff >= 0 ? "#34d399" : "#ff6b6b") + "'>" +
+      note.innerHTML = "Since tracking started" + scope + ": <b style='color:" + (diff >= 0 ? "#3ad29f" : "#ff6f7d") + "'>" +
         (diff >= 0 ? "+" : "\u2212") + fmtPeso(Math.abs(diff)).slice(1) + " (" + (diff >= 0 ? "+" : "\u2212") + Math.abs(pct).toFixed(1) + "%)</b>";
     }
   }
@@ -3012,8 +3012,8 @@
           type: "candlestick",
           data: { datasets: [{
             data: data,
-            color: { up: "#34d399", down: "#ff6b6b", unchanged: "#8e8e93" },
-            borderColor: { up: "#34d399", down: "#ff6b6b", unchanged: "#8e8e93" }
+            color: { up: "#3ad29f", down: "#ff6f7d", unchanged: "#8c92a6" },
+            borderColor: { up: "#3ad29f", down: "#ff6f7d", unchanged: "#8c92a6" }
           }] },
           plugins: [breakEvenPlugin],
           options: {
@@ -3027,9 +3027,9 @@
               } } },
             scales: {
               x: { type: "time", time: { unit: days <= 1 ? "hour" : days <= 7 ? "day" : "week" },
-                   grid: { display: false }, ticks: { color: "#8e8e93", font: { size: 9 }, maxTicksLimit: 5, maxRotation: 0 } },
+                   grid: { display: false }, ticks: { color: "#8c92a6", font: { size: 9 }, maxTicksLimit: 5, maxRotation: 0 } },
               y: { position: "right", grid: { color: "rgba(255,255,255,0.05)" },
-                   ticks: { color: "#8e8e93", font: { size: 10 }, maxTicksLimit: 4,
+                   ticks: { color: "#8c92a6", font: { size: 10 }, maxTicksLimit: 4,
                             callback: (v) => "\u20b1" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }) } }
             }
           }
@@ -3046,7 +3046,7 @@
     const yvals = points.map(p => (p.y != null ? p.y : p.c)); // support OHLC data too
     const first = yvals[0], last = yvals[yvals.length - 1];
     const up = last >= first;
-    const lineColor = up ? "#34d399" : "#ff6b6b";
+    const lineColor = up ? "#3ad29f" : "#ff6f7d";
     const labels = points.map(p => {
       const d = new Date(p.t);
       return days <= 1
@@ -3055,7 +3055,7 @@
     });
     const stamps = points.map(p => p.t);
     const grad = ctx.createLinearGradient(0, 0, 0, 150);
-    grad.addColorStop(0, (up ? "rgba(52,211,153,0.28)" : "rgba(255,107,107,0.28)"));
+    grad.addColorStop(0, (up ? "rgba(58,210,159,0.28)" : "rgba(255,111,125,0.28)"));
     grad.addColorStop(1, "rgba(0,0,0,0)");
 
     charts[key] = new Chart(ctx, {
@@ -3075,9 +3075,9 @@
           } } },
         scales: {
           x: { display: true, grid: { display: false },
-               ticks: { color: "#8e8e93", font: { size: 9 }, maxTicksLimit: 5, maxRotation: 0, autoSkip: true } },
+               ticks: { color: "#8c92a6", font: { size: 9 }, maxTicksLimit: 5, maxRotation: 0, autoSkip: true } },
           y: { display: true, position: "right", grid: { color: "rgba(255,255,255,0.05)" },
-               ticks: { color: "#8e8e93", font: { size: 10 }, maxTicksLimit: 4,
+               ticks: { color: "#8c92a6", font: { size: 10 }, maxTicksLimit: 4,
                         callback: (v) => "\u20b1" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }) } }
         }
       }
