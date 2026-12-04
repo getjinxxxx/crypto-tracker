@@ -79,7 +79,7 @@
   #app.hidden { display: none; }
 
   /* Top bar (left padding leaves room for the shared drawer button from shell.js) */
-  .topbar { display: flex; align-items: center; gap: 8px; margin: 14px 0 16px; padding-left: 52px; }
+  .topbar { display: flex; align-items: center; gap: 8px; margin: 14px 0 16px; }
   .topbar a.ft-home { color: var(--muted); text-decoration: none; font-size: 13px; padding: 10px 6px; }
   .topbar .title { font-size: 20px; font-weight: 800; letter-spacing: .3px; margin: 0; color: var(--gold-bright); }
   .spacer { flex: 1; }
@@ -264,8 +264,8 @@
   .startgap { height: 70px; }
   /* Force teal gradient + header room (theme.css sets !important on html/body) */
   html, html body { background: linear-gradient(180deg, #0b2a2a 0%, #04120f 55%, #020807 100%) fixed !important; min-height: 100%; }
-  @media (max-width: 820px) { html body { padding-top: 12px !important; } }
-  .topbar { margin-top: 0; padding-left: 56px; min-height: 44px; }
+  @media (max-width: 820px) { html body { padding-top: calc(var(--appbar-h, 56px) + 12px + env(safe-area-inset-top)) !important; } }
+  .topbar { margin-top: 0; min-height: 44px; }
   /* Exercise sheet */
   #modalHost .md.sheet { padding-top: 8px; position: relative; }
   .sh-handle { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 0 auto 12px; }
